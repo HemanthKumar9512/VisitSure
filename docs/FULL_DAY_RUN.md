@@ -1,6 +1,6 @@
 # Full-day run
 
-Simulation with made-up customers, 28 December 2026, 12:40 IST, model `gemini-3.5-flash-lite`. Written by `python -m scripts.run_day`.
+Simulation with made-up customers, 28 December 2026, 13:03 IST, model `gemini-3.5-flash-lite`. Written by `python -m scripts.run_day`.
 
 ## Calls
 
@@ -29,7 +29,7 @@ Simulation with made-up customers, 28 December 2026, 12:40 IST, model `gemini-3.
 | --- | --- | --- | --- | --- | --- |
 | Ramesh Yadav | 09-11 | Asha Verma | Washing machine | Hanuman Mandir | confirmed |
 | Ramesh Yadav | 11-13 | Meena Pillai | Washing machine | Apollo Pharmacy | confirmed |
-| Ramesh Yadav | 14-16 | Priya Reddy | Dishwasher |  | confirmed |
+| Ramesh Yadav | 14-16 | Priya Reddy | Dishwasher |  | held |
 | Ramesh Yadav | 16-18 | Neha Joshi | Mixer grinder | SBI bank | confirmed |
 | Imran Sheikh | 09-11 | Vikram Rathore | Refrigerator | railway station | confirmed |
 | Imran Sheikh | 11-13 | Farah Khan | Microwave |  | held |
@@ -46,7 +46,7 @@ Free slots left: none
 
 | confirmed_visits | refilled_slots | urgent_cases | other_human_cases | double_bookings |
 | --- | --- | --- | --- | --- |
-| 10 | 3 | 1 | 2 | 0 |
+| 9 | 3 | 1 | 2 | 0 |
 
 ## Every decision and its reason
 

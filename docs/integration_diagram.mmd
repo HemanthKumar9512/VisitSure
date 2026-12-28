@@ -1,0 +1,28 @@
+flowchart LR
+    BP[Existing booking platform]
+    TEL[Telephony provider]
+    LLM[Model provider]
+    subgraph VS["VisitSure"]
+        IN[Webhook receiver<br/>check signature, save event once]
+        Q[[Work queue]]
+        W[Call worker<br/>LangGraph agents]
+        PG[(PostgreSQL<br/>schedule, events, outbox)]
+        MG[(MongoDB<br/>transcripts, decisions, cases)]
+        OUT[Outbox sender]
+        DLQ[[Dead-letter queue]]
+        UI[Control room<br/>human queue]
+    end
+    BP2[Existing booking platform]
+    BP -->|visit events| IN
+    TEL -->|keys, speech, no answer| IN
+    IN --> Q
+    Q --> W
+    Q -->|fails 5 times| DLQ
+    W <-->|understand reply| LLM
+    W -->|place call| TEL2[Telephony provider]
+    W --> PG
+    W --> MG
+    PG --> OUT
+    MG --> UI
+    DLQ --> UI
+    OUT -->|confirmed, moved, cancelled| BP2

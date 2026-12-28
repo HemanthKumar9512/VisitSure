@@ -1,6 +1,6 @@
 # Results for the 8 test cases
 
-Real-model run on 28 December 2026, 12:38 IST with `gemini-3.5-flash-lite`. **8 of 8 passed.**
+Real-model run on 28 December 2026, 13:02 IST with `gemini-3.5-flash-lite`. **8 of 8 passed.**
 
 Written by `python -m scripts.run_scenarios`; nothing here is edited by hand. The same cases also run with a fake model in `backend/tests/test_scenarios.py`. All customers are made up.
 
@@ -217,8 +217,8 @@ Written by `python -m scripts.run_scenarios`; nothing here is edited by hand. Th
 **Database effect**
 
 - `call_responses`: key '1'; speech 'मशीन से जलने की बदबू आ रही है'
-- `schedule`: 09-11 with technician 1 (held) → 09-11 with technician 1 (confirmed)
-- `visits`: status `confirmed`, problem 'burning smell', landmark None
+- `schedule`: 09-11 with technician 1 (held) → 09-11 with technician 1 (held)
+- `visits`: status `booked`, problem 'burning smell', landmark None
 - `human_cases`: DANGER, priority 1, may_call True
 
 **Checks**

@@ -1,0 +1,32 @@
+flowchart LR
+    START([Call begins]) --> start_call
+    start_call["<b>start_call</b><br/>check do_not_call, greet, play menu"]
+    wait_for_customer[/"<b>wait_for_customer</b><br/>interrupt: key, speech or no answer"/]
+    calling_agent["<b>calling_agent</b><br/>save key or missed call"]
+    detail_agent["<b>detail_agent</b><br/>reply to JSON, danger check"]
+    decision_agent{"<b>decision_agent</b><br/>policy.py picks one action"}
+    faq_agent["<b>faq_agent</b><br/>FAQ and price list search"]
+    open_human_case["<b>open_human_case</b><br/>save the case"]
+    human_review[/"<b>human_review</b><br/>interrupt: keep or release"/]
+    refill_slots["<b>refill_slots</b><br/>hold freed slot for waiting list"]
+    END([Call ends])
+
+    start_call -->|may be called| wait_for_customer
+    start_call -->|do_not_call| END
+    wait_for_customer -->|key or no answer| calling_agent
+    wait_for_customer -->|speech| detail_agent
+    calling_agent --> decision_agent
+    detail_agent --> decision_agent
+    decision_agent -->|ask or offer slots| wait_for_customer
+    decision_agent -->|no answer, try again| start_call
+    decision_agent -->|question| faq_agent
+    decision_agent -->|unclear, urgent, opt-out| open_human_case
+    decision_agent -->|done or cancelled| refill_slots
+    faq_agent -->|continue the call| wait_for_customer
+    faq_agent -->|nothing left to ask| refill_slots
+    open_human_case --> human_review
+    human_review --> refill_slots
+    refill_slots --> END
+
+    classDef agent fill:#dcefe9,stroke:#0a6b5c,color:#14211e
+    class calling_agent,detail_agent,decision_agent agent

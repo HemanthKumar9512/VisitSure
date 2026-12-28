@@ -14,7 +14,7 @@ A related but wrong section can therefore still be stopped later, while a lost s
 The one miss is Hinglish ("kitna time lagega repair mein?"). In a real call the detail agent first writes
 the question in short English, which this model matches better.
 
-The sample is small and I wrote it myself, so this is a sensible starting point, not a proven best value.
+The sample is small and was drafted with Claude Code, so this is a sensible starting point, not a proven best value.
 
 Reproduce it with `python -m scripts.tune_threshold` from `backend/`. Output of the run on 28 December 2026:
 

@@ -1,6 +1,6 @@
 # Database proof
 
-Real output after the full-day run on 28 December 2026, 12:40 IST.
+Real output after the full-day run on 28 December 2026, 13:03 IST.
 
 ## PostgreSQL: tomorrow's schedule by technician
 
@@ -19,7 +19,7 @@ ORDER BY t.id, s.slot;
 | --- | --- | --- | --- | --- | --- |
 | Ramesh Yadav | 09-11 | Asha Verma | Washing machine | Hanuman Mandir | confirmed |
 | Ramesh Yadav | 11-13 | Meena Pillai | Washing machine | Apollo Pharmacy | confirmed |
-| Ramesh Yadav | 14-16 | Priya Reddy | Dishwasher |  | confirmed |
+| Ramesh Yadav | 14-16 | Priya Reddy | Dishwasher |  | held |
 | Ramesh Yadav | 16-18 | Neha Joshi | Mixer grinder | SBI bank | confirmed |
 | Imran Sheikh | 09-11 | Vikram Rathore | Refrigerator | railway station | confirmed |
 | Imran Sheikh | 11-13 | Farah Khan | Microwave |  | held |
@@ -79,8 +79,8 @@ db.human_cases.find(
 
 ```json
 {
-  "_id": "6b320b371028075b0a9364ed",
-  "call_id": "call-8d972202bd",
+  "_id": "6b3210d3cc6fb3a65ecad7b6",
+  "call_id": "call-12f01a0b50",
   "customer_id": 7,
   "customer_name": "Priya Reddy",
   "visit_id": 7,
@@ -110,7 +110,7 @@ db.human_cases.find(
   "reason": "Possible danger reported (burning), so a human must act now.",
   "slot": null,
   "offers": [],
-  "created_at": "2026-12-28 07:09:43.801000+00:00"
+  "created_at": "2026-12-28 07:33:39.965000+00:00"
 }
 ```
 
