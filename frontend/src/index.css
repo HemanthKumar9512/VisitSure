@@ -1,0 +1,29 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Anek Devanagari Variable", "Nirmala UI", system-ui, sans-serif;
+  --color-page: #eef1f0;
+  --color-panel: #ffffff;
+  --color-ink: #14211e;
+  --color-soft: #55645f;
+  --color-line: #d5dcd9;
+  --color-accent: #0a6b5c;
+  --color-accent-soft: #dcefe9;
+  --color-warn: #8a5300;
+  --color-warn-soft: #ffefcc;
+  --color-danger: #b3261e;
+  --color-danger-soft: #fde4e1;
+}
+
+body { background: var(--color-page); color: var(--color-ink); font-size: 16px; line-height: 1.45; }
+button { cursor: pointer; }
+button:disabled { cursor: not-allowed; opacity: .5; }
+:focus-visible { outline: 3px solid var(--color-accent); outline-offset: 2px; }
+
+/* A booking that changes slot glides to its new place, so people see what moved. */
+::view-transition-group(*) { animation-duration: .5s; animation-timing-function: cubic-bezier(.2, .8, .2, 1); }
+::view-transition-old(root), ::view-transition-new(root) { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+  * { transition: none !important; }
+}

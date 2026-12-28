@@ -227,7 +227,8 @@ def race_for_one_slot() -> dict[str, Any]:
             postgres.book_slot(visit_id, "09-11", technician_id=1)
             outcome = {"accepted": True, "message": "Booked"}
         except postgres.SlotTaken as error:
-            outcome = {"accepted": False, "message": str(error), "alternatives": error.alternatives}
+            outcome = {"accepted": False, "alternatives": error.alternatives,
+                       "message": f"This technician is already booked. Free slots: {', '.join(error.alternatives)}."}
         return {"visit_id": visit_id, "ms": round((time.perf_counter() - start) * 1000), **outcome}
 
     try:
