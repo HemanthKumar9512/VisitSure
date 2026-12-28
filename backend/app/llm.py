@@ -33,6 +33,8 @@ Rules
 - preferred_slot: only when one slot is clear. Slots are 09-11, 11-13, 14-16 and 16-18.
   "4 baje" or "4 pm" means 16-18. "2 to 4" means 14-16. "11 baje" means 11-13.
   If the agent just offered exactly one slot and the customer accepts it, use that slot.
+  If the reply says nothing about time, it must be null. Never copy the customer's present slot,
+  unless they clearly ask to keep their present time.
 - slot_is_vague: true when they mention a time that does not fix one slot, such as "after lunch",
   "evening maybe" or "any time". Then preferred_slot is null.
 - is_urgent: true only for danger: burning smell, smoke, sparks, fire, electric shock or gas smell.
@@ -96,8 +98,8 @@ def get_model() -> Any:
     limiter = InMemoryRateLimiter(requests_per_second=9 / 60, max_bucket_size=3)
     if provider == "gemini":
         from langchain_google_genai import ChatGoogleGenerativeAI
-        # max_retries waits longer after each 429 or server error
-        return ChatGoogleGenerativeAI(model=model, temperature=0, timeout=30, max_retries=4, rate_limiter=limiter)
+        # max_retries waits longer after each 429 or server error. Gemini 3.5 ignores temperature.
+        return ChatGoogleGenerativeAI(model=model, timeout=30, max_retries=4, rate_limiter=limiter)
     if provider == "groq":
         from langchain_groq import ChatGroq
         return ChatGroq(model=model, temperature=0, timeout=30, max_retries=4, rate_limiter=limiter)

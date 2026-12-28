@@ -4,7 +4,7 @@ from typing import Any
 from langgraph.types import interrupt
 
 from app.db import mongo, postgres
-from app.messages import say
+from app.messages import appliance_name, say
 from app.state import CallState
 
 
@@ -23,7 +23,8 @@ def start_call(state: CallState) -> dict[str, Any]:
     slot = postgres.active_slot(state["visit_id"])
     language = customer["language"]
     intro = "intro_waiting" if state.get("waiting_id") else "intro"
-    reply = say(language, intro, "menu", name=customer["name"], appliance=visit["appliance"].lower(), slot=slot["slot"])
+    reply = say(language, intro, "menu", name=customer["name"], 
+                appliance=appliance_name(visit["appliance"], language), slot=slot["slot"])
     return {"status": "active", "attempt": attempt, "language": language, "reply": reply}
 
 

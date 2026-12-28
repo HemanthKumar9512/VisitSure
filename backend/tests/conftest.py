@@ -26,6 +26,9 @@ def _create_test_database() -> None:
                 time.sleep(1)
                 conn.execute(f"CREATE DATABASE {TEST_DB}")
 
+        # Faster commits for throwaway data. Locks and unique indexes behave exactly the same.
+        conn.execute(f"ALTER DATABASE {TEST_DB} SET synchronous_commit = off")
+
 
 _create_test_database()
 

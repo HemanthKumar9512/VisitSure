@@ -12,6 +12,7 @@ from app.agents.decision import fill_slot
 from app.agents.handoff import apply_choice
 from app.db import mongo, postgres
 from app.graph import get_graph
+from app.messages import say
 
 logger = logging.getLogger(__name__)
 on_event: Callable[[dict[str, Any]], None] = lambda event: None  # the API replaces this to send live updates
@@ -30,12 +31,12 @@ def start_call(customer_id: int, visit_id: int, waiting_id: int | None = None) -
     return _run(state["call_id"], state)
 
 
-def send_turn(call_id: str, kind: str, value: str = "") -> dict[str, Any]:
+def send_turn(call_id: str, kind: str, value: str = "", trace_name: str = "visitsure_call") -> dict[str, Any]:
     """Pass one customer turn (key, speech or no_answer) to a waiting call."""
     if _paused_at(call_id) != "wait_for_customer":
         raise CallNotActive(call_id)
     mongo.add_turn(call_id, "customer", value, kind)
-    return _run(call_id, Command(resume={"type": kind, "value": value}))
+    return _run(call_id, Command(resume={"type": kind, "value": value}), trace_name)
 
 
 def resolve_case(case_id: str, action: str, note: str = "") -> dict[str, Any]:
@@ -54,8 +55,8 @@ def resolve_case(case_id: str, action: str, note: str = "") -> dict[str, Any]:
             "next_calls": [call for slot in freed if (call := fill_slot(slot, state))]}
 
 
-def _thread(call_id: str) -> dict[str, Any]:
-    return {"configurable": {"thread_id": call_id}, "run_name": "visitsure_call", "metadata": {"call_id": call_id}}
+def _thread(call_id: str, trace_name: str = "visitsure_call") -> dict[str, Any]:
+    return {"configurable": {"thread_id": call_id}, "run_name": trace_name, "metadata": {"call_id": call_id}}
 
 
 def _state(call_id: str) -> dict[str, Any]:
@@ -67,10 +68,10 @@ def _paused_at(call_id: str) -> str | None:
     return snapshot.next[0] if snapshot.next else None
 
 
-def _run(call_id: str, graph_input: Any) -> dict[str, Any]:
+def _run(call_id: str, graph_input: Any, trace_name: str = "visitsure_call") -> dict[str, Any]:
     """Run the graph until it pauses or ends. An error marks the trace as failed, then a human gets the case."""
     try:
-        for step in get_graph().stream(graph_input, _thread(call_id), stream_mode="updates"):
+        for step in get_graph().stream(graph_input, _thread(call_id, trace_name), stream_mode="updates"):
             for node in step:
                 on_event({"type": "node", "call_id": call_id, "node": node})
     except Exception as error:
@@ -84,7 +85,6 @@ def _run(call_id: str, graph_input: Any) -> dict[str, Any]:
 
 def _recover(call_id: str, error: Exception) -> dict[str, Any]:
     """The visit is left exactly as it was, and a person takes over."""
-    from app.messages import say
     state = _state(call_id)
     reason = f"The call stopped because of a system error ({type(error).__name__}); the visit is unchanged."
     mongo.log_decision(state, {"action": "handoff", "code": "SYSTEM_FAILURE", "reason": reason, "error": str(error)},

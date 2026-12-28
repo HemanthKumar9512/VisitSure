@@ -128,6 +128,8 @@ def check_cost(run: Run) -> Checks:
     return {
         "it says the final cost is not known": "not known" in reply or "cannot be known" in reply or "only after" in reply,
         "it gives the listed visit charge": "299" in reply,
+        "it names the source": "price list" in reply,
+        "no preferred slot is invented": run.last["extraction"]["preferred_slot"] is None,
         "the source is recorded": any(s.startswith("price-") for s in log["source_ids"]),
         "the question goes to a human": run.case("QUESTION") is not None,
         "the call still finishes": run.last["decision"]["code"] == "DETAILS_COMPLETE",

@@ -16,6 +16,8 @@ def faq_agent(state: CallState) -> dict[str, Any]:
     question = state["extraction"]["question"] or state["turn"]["value"]
     result = rag.answer_question(question, language)
     parts = [result.answer or say(language, "faq_unknown")]
+    if any(source.startswith("price-") for source in result.source_ids):
+        parts.insert(0, say(language, "from_price_list"))
     update: dict[str, Any] = {}
     if result.needs_human:
         if result.answer:

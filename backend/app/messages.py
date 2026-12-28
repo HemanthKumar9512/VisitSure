@@ -6,6 +6,12 @@ SLOT_NAMES = {
     "hi": {"09-11": "सुबह 9 से 11", "11-13": "11 से 1", "14-16": "दोपहर 2 से 4", "16-18": "शाम 4 से 6"},
 }
 
+APPLIANCES_HI = {
+    "Washing machine": "वॉशिंग मशीन", "Refrigerator": "फ्रिज", "Water purifier": "वॉटर प्यूरीफायर",
+    "Air conditioner": "एसी", "Microwave": "माइक्रोवेव", "Geyser": "गीज़र", "Dishwasher": "डिशवॉशर",
+    "Television": "टीवी", "Mixer grinder": "मिक्सर ग्राइंडर", "Chimney": "चिमनी",
+}
+
 TEXT = {
     "en": {
         "intro": "Hello {name}. This is an automated call from VisitSure, your appliance repair service. "
@@ -21,7 +27,7 @@ TEXT = {
         "ask_landmark": "What is a landmark near your address?",
         "ask_time_ok": "Tell us too if you prefer a different time.",
         "offer": "The free slots tomorrow are: {slots}. Which one would you like?",
-        "offer_one": "The only free slot tomorrow is {slots}. Does that work for you?",
+        "offer_one": "The only other free slot tomorrow is {slots}. Does that work for you?",
         "slot_full": "Sorry, {slot} is full.",
         "not_home": "No problem. We will find another time.",
         "need_exact": "I need one exact slot so the technician comes at the right time.",
@@ -35,6 +41,7 @@ TEXT = {
         "opt_out": "Sorry for the trouble. We will not call you again. Goodbye.",
         "handoff": "I will pass this to a person on our team, who will help you. Goodbye.",
         "faq_unknown": "I do not have that information, so I am passing your question to a person on our team.",
+        "from_price_list": "According to our price list:",
         "faq_human": "A person on our team will follow up on this.",
         "no_answer": "(No answer. We will try again.)",
         "gave_up": "(No answer. A person will decide what to do with the visit.)",
@@ -53,7 +60,7 @@ TEXT = {
         "ask_landmark": "आपके पते के पास कोई पहचान की जगह बताइए।",
         "ask_time_ok": "अगर कोई दूसरा समय चाहिए तो वह भी बताइए।",
         "offer": "कल ये समय खाली हैं: {slots}। आपको कौन सा चाहिए?",
-        "offer_one": "कल सिर्फ़ {slots} का समय खाली है। क्या यह ठीक रहेगा?",
+        "offer_one": "इसके अलावा कल सिर्फ़ {slots} का समय खाली है। क्या यह ठीक रहेगा?",
         "slot_full": "माफ़ कीजिए, {slot} का समय भर चुका है।",
         "not_home": "कोई बात नहीं। दूसरा समय देखते हैं।",
         "need_exact": "तकनीशियन सही समय पर आए, इसके लिए मुझे एक निश्चित समय चाहिए।",
@@ -65,8 +72,9 @@ TEXT = {
         "gas": "कृपया उपकरण का इस्तेमाल बंद करें। कोई स्विच न छुएँ और आग न जलाएँ। खिड़कियाँ खोलें और बाहर जाएँ। "
                "हमारी टीम का एक सदस्य इसे तुरंत देखेगा।",
         "opt_out": "परेशानी के लिए माफ़ कीजिए। हम आपको दोबारा कॉल नहीं करेंगे। नमस्ते।",
-        "handoff": "मैं यह बात हमारी टीम के एक सदस्य को दे रहा हूँ, वे आपकी मदद करेंगे। नमस्ते।",
-        "faq_unknown": "मेरे पास यह जानकारी नहीं है, इसलिए आपका सवाल हमारी टीम को भेज रहा हूँ।",
+        "handoff": "यह बात हमारी टीम के एक सदस्य तक पहुँचाई जा रही है, वे आपकी मदद करेंगे। नमस्ते।",
+        "faq_unknown": "मेरे पास यह जानकारी नहीं है, इसलिए आपका सवाल हमारी टीम को भेजा जा रहा है।",
+        "from_price_list": "हमारी मूल्य सूची के अनुसार:",
         "faq_human": "हमारी टीम का एक सदस्य इस बारे में आपसे बात करेगा।",
         "no_answer": "(जवाब नहीं मिला। हम फिर कोशिश करेंगे।)",
         "gave_up": "(जवाब नहीं मिला। विज़िट का फ़ैसला हमारी टीम करेगी।)",
@@ -76,6 +84,10 @@ TEXT = {
 
 def slot_name(slot: str, language: str) -> str:
     return SLOT_NAMES[language][slot]
+
+
+def appliance_name(appliance: str, language: str) -> str:
+    return APPLIANCES_HI.get(appliance, appliance) if language == "hi" else appliance.lower()
 
 
 def say(language: str, *keys: str, slot: str | None = None, slots: list[str] | None = None, **values: str) -> str:
