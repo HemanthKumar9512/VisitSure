@@ -171,6 +171,8 @@ def _handoff(state: CallState, decision: Decision) -> Update:
 def _urgent_handoff(state: CallState, decision: Decision) -> Update:
     if state["opt_out"]:
         postgres.set_do_not_call(state["customer_id"])
+    if _current_slot(state):
+        postgres.unconfirm(state["visit_id"])  # the slot is kept, but a person must decide about it
     key = "gas" if "gas" in state["danger"].lower() else "danger"
     return {"reply": say(state["language"], key), "status": "human"}
 

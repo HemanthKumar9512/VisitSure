@@ -28,14 +28,16 @@ def start_call(customer_id: int, visit_id: int, waiting_id: int | None = None) -
              "customer_name": customer["name"], "visit_id": visit_id, "waiting_id": waiting_id,
              "language": customer["language"]}
     mongo.start_transcript(state)
+    on_event({"type": "call_started", "call_id": state["call_id"]})
     return _run(state["call_id"], state)
 
 
 def send_turn(call_id: str, kind: str, value: str = "", trace_name: str = "visitsure_call") -> dict[str, Any]:
     """Pass one customer turn (key, speech or no_answer) to a waiting call."""
-    if _paused_at(call_id) != "wait_for_customer":
+    if paused_at(call_id) != "wait_for_customer":
         raise CallNotActive(call_id)
     mongo.add_turn(call_id, "customer", value, kind)
+    on_event({"type": "turn", "call_id": call_id})
     return _run(call_id, Command(resume={"type": kind, "value": value}), trace_name)
 
 
@@ -47,7 +49,7 @@ def resolve_case(case_id: str, action: str, note: str = "") -> dict[str, Any]:
     if case is None:
         raise ValueError("This case does not exist or is already closed")
     choice = {"action": action, "note": note}
-    if _paused_at(case["call_id"]) == "human_review" and str(_state(case["call_id"]).get("case_id")) == case_id:
+    if paused_at(case["call_id"]) == "human_review" and str(_state(case["call_id"]).get("case_id")) == case_id:
         return _run(case["call_id"], Command(resume=choice))
     state = {**_state(case["call_id"]), "turn": None, "extraction": None}
     freed = apply_choice(state, choice)
@@ -63,7 +65,7 @@ def _state(call_id: str) -> dict[str, Any]:
     return get_graph().get_state(_thread(call_id)).values
 
 
-def _paused_at(call_id: str) -> str | None:
+def paused_at(call_id: str) -> str | None:
     snapshot = get_graph().get_state(_thread(call_id))
     return snapshot.next[0] if snapshot.next else None
 
@@ -80,6 +82,7 @@ def _run(call_id: str, graph_input: Any, trace_name: str = "visitsure_call") -> 
     state = _state(call_id)
     if state["reply"]:
         mongo.add_turn(call_id, "agent", state["reply"])
+    on_event({"type": "turn", "call_id": call_id, "status": state["status"]})
     return _view(state)
 
 
@@ -92,6 +95,7 @@ def _recover(call_id: str, error: Exception) -> dict[str, Any]:
     case_id = mongo.open_case(state, "SYSTEM_FAILURE", reason)
     reply = say(state["language"], "handoff")
     mongo.add_turn(call_id, "agent", reply)
+    on_event({"type": "turn", "call_id": call_id, "status": "failed"})
     next_calls = [call for slot in state.get("freed", []) if (call := fill_slot(slot, state))]
     return {**_view(state), "status": "failed", "reply": reply, "case_id": case_id, "next_calls": next_calls,
             "error": str(error)}

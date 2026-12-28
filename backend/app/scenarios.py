@@ -175,13 +175,14 @@ SCENARIOS = [
 ]
 
 
-def play(scenario: Scenario) -> Run:
-    """Reset the data and play one scripted call."""
+def play(scenario: Scenario, pause: Callable[[], None] = lambda: None) -> Run:
+    """Reset the data and play one scripted call. The screen passes a pause so people can follow."""
     reset()
     visit = postgres.fetch_one("SELECT id FROM visits WHERE customer_id = :c AND visit_date = :d",
                                c=scenario.customer_id, d=config.tomorrow())
     run = Run(scenario, [calls.start_call(scenario.customer_id, visit["id"])], [postgres.active_slot(visit["id"])])
     for kind, value in scenario.turns:
+        pause()
         run.results.append(calls.send_turn(run.call_id, kind, value))
         run.slots.append(postgres.active_slot(visit["id"]))
     return run

@@ -69,11 +69,15 @@ def human_review(state: CallState) -> dict[str, Any]:
 
 
 def apply_choice(state: dict[str, Any], choice: dict[str, str]) -> list[dict[str, Any]]:
-    """Carry out a person's choice, log it and return any slot it freed."""
-    release = choice["action"] == "release"
-    freed = postgres.release_slot(state["visit_id"], "cancelled") if release else None
-    if release and state.get("waiting_id"):
-        postgres.execute("UPDATE waiting_list SET status = 'declined' WHERE id = :id", id=state["waiting_id"])
+    """Carry out keep, release or answered; log it and return any slot it freed."""
+    action, slot, freed = choice["action"], postgres.active_slot(state["visit_id"]), None
+    if action == "keep" and slot:
+        postgres.book_slot(state["visit_id"], slot["slot"])
+    elif action == "release":
+        freed = postgres.release_slot(state["visit_id"], "cancelled")
+    if state.get("waiting_id") and action != "answered":
+        postgres.execute("UPDATE waiting_list SET status = :s WHERE id = :id", id=state["waiting_id"],
+                         s="booked" if action == "keep" else "declined")
     note = choice.get("note", "").strip()
     mongo.log_decision(state, {
         "action": f"human_{choice['action']}", "code": "HUMAN_DECISION",

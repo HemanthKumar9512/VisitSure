@@ -27,6 +27,21 @@ REPLIES: dict[str, Extraction] = {
         heard(appliance="refrigerator", problem="not cooling", landmark="Phoenix Mall"),
     "Do not call me again": heard(intent="opt_out"),
 }
+# The other customers of the full-day run
+REPLIES |= {
+    "मशीन कपड़े नहीं सुखा रही है। हम हनुमान मंदिर के पास रहते हैं।": heard("hi", problem="does not dry", landmark="Hanuman Mandir"),
+    "दोपहर 2 से 4 ठीक रहेगा। गीज़र का पानी गरम नहीं होता। बस स्टैंड के पास है।":
+        heard("hi", problem="water not hot", landmark="bus stand", preferred_slot="14-16"),
+    "There is a burning smell from the dishwasher": heard(is_urgent=True, urgency_reason="burning smell"),
+    "TV mein picture nahi aa rahi, gurudwara ke paas ghar hai": heard("hinglish", problem="no picture", landmark="Gurudwara"),
+    "visit charge kitna hai?": heard("hinglish", "question", question="What is the visit charge?"),
+    "Mixer ki motor jam hai, SBI bank ke saamne": heard("hinglish", problem="motor jammed", landmark="SBI Bank"),
+    "The chimney suction is low. We are near St Mary's Church.": heard(problem="low suction", landmark="St Mary's Church"),
+    "Fridge bilkul band hai, railway station ke paas": heard("hinglish", problem="not working", landmark="railway station"),
+    "The washing machine will not start. Our house is next to Apollo Pharmacy.":
+        heard(problem="will not start", landmark="Apollo Pharmacy"),
+    "गीज़र चालू नहीं होता। सरकारी स्कूल के सामने।": heard("hi", problem="will not turn on", landmark="government school"),
+}
 COST = FaqAnswer(answerable=True, source_ids=["price-final-cost"], answer=(
     "The final repair cost is not known until the technician inspects the appliance. The visit charge is ₹299."))
 
