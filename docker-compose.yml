@@ -1,0 +1,32 @@
+name: visitsure
+
+# Ports 5433 and 27018 avoid clashing with databases already on the machine.
+# They are bound to 127.0.0.1 because these are development passwords.
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: visitsure
+      POSTGRES_PASSWORD: visitsure
+      POSTGRES_DB: visitsure
+    ports: ["127.0.0.1:5433:5432"]
+    volumes: ["pgdata:/var/lib/postgresql"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U visitsure -d visitsure"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  mongo:
+    image: mongo:8.0
+    ports: ["127.0.0.1:27018:27017"]
+    volumes: ["mongodata:/data/db"]
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  pgdata:
+  mongodata:

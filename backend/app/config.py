@@ -1,0 +1,25 @@
+"""Settings from .env, plus the few constants every module shares."""
+import os
+from datetime import date, datetime, timedelta
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+from dotenv import load_dotenv
+
+ROOT = Path(__file__).resolve().parents[2]
+load_dotenv(ROOT / ".env")
+
+DATABASE_URL = os.getenv("DATABASE_URL", "postgresql://visitsure:visitsure@localhost:5433/visitsure")
+MONGODB_URL = os.getenv("MONGODB_URL", "mongodb://localhost:27018")
+MONGODB_DB = os.getenv("MONGODB_DB", "visitsure")
+
+IST = ZoneInfo("Asia/Kolkata")
+SLOTS = ("09-11", "11-13", "14-16", "16-18")
+
+
+def now() -> datetime:
+    return datetime.now(IST)
+
+
+def tomorrow() -> date:
+    return now().date() + timedelta(days=1)
