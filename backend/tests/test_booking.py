@@ -8,6 +8,8 @@ from sqlalchemy import text
 from app import config
 from app.db import postgres
 
+pytestmark = pytest.mark.usefixtures("fresh_data")
+
 
 def test_seed_matches_the_brief() -> None:
     rows = postgres.schedule_by_technician(config.tomorrow())

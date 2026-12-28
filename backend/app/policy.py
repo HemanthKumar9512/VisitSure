@@ -32,17 +32,20 @@ class ReplyFacts:
     preferred_slot: str | None = None
     slot_is_vague: bool = False
     needs_new_slot: bool = False         # the customer pressed 3 or will not be home
+    menu_done: bool = True               # False until they press a valid key or ask for another time
     missing_fields: list[str] = field(default_factory=list)
     clarifications: int = 0
     text: str = ""
 
 
-def decide_key(key: str, wrong_keys: int) -> Decision:
+def decide_key(key: str, wrong_keys: int, has_free_slots: bool = True) -> Decision:
     """`wrong_keys` includes this key press if it was wrong."""
     if key == "1":
         return Decision("confirm", "KEY_CONFIRM", "Customer pressed 1 to confirm the visit.")
     if key == "2":
         return Decision("cancel", "KEY_CANCEL", "Customer pressed 2 to cancel, so the slot is freed.")
+    if key == "3" and not has_free_slots:
+        return Decision("handoff", "NO_FREE_SLOTS", "Customer wants another time but no slot is free, so a human will help.")
     if key == "3":
         return Decision("ask_new_slot", "KEY_RESCHEDULE",
                         "Customer pressed 3; the old slot is kept until a new one is booked.")
@@ -52,7 +55,10 @@ def decide_key(key: str, wrong_keys: int) -> Decision:
     return Decision("replay_menu", "WRONG_KEY", f"Key {key} is not an option, so the menu is played again.")
 
 
-def decide_no_answer(attempt: int) -> Decision:
+def decide_no_answer(attempt: int, is_waiting: bool = False) -> Decision:
+    if is_waiting:
+        return Decision("cancel", "WAITING_NO_ANSWER",
+                        "Waiting customer did not answer, so the hold is released and the next one is called.")
     if attempt < MAX_CALL_ATTEMPTS:
         return Decision("retry_call", "NO_ANSWER_RETRY", f"No answer on attempt {attempt}, so we will call again.")
     return Decision("unconfirmed", "NO_ANSWER_LIMIT",
@@ -86,17 +92,25 @@ def decide_reply(facts: ReplyFacts) -> Decision:
     if facts.needs_new_slot and not facts.preferred_slot:
         return _clarify_slot(facts)
     # 6. Normal confirmation
+    if not facts.menu_done:
+        return _repeat_menu(facts)
     if facts.intent == "unclear" or facts.missing_fields:
         return _clarify_details(facts)
     return Decision("complete", "DETAILS_COMPLETE", "Visit confirmed and all details collected.",
                     slot=facts.current_slot)
 
 
+def _repeat_menu(facts: ReplyFacts) -> Decision:
+    if facts.clarifications >= MAX_CLARIFICATIONS:
+        return Decision("handoff", "MENU_NOT_ANSWERED", "Customer spoke but did not choose an option, so a human will help.")
+    return Decision("replay_menu", "MENU_NOT_ANSWERED", "Customer has not chosen an option yet, so the menu is repeated.")
+
+
 def _choose_slot(facts: ReplyFacts, slot: str) -> Decision:
     if slot in facts.free_slots:
         return Decision("book", "SLOT_FREE", f"Requested slot {slot} is free, so it is booked.", slot=slot)
     return _offer(facts, facts.free_slots, "SLOT_FULL",
-                  f"Requested slot {slot} is full, so the nearest free slots are offered.")
+                  f"Requested slot {slot} is full, so the nearest free slots are offered.", slot=slot)
 
 
 def _clarify_slot(facts: ReplyFacts) -> Decision:
@@ -115,13 +129,13 @@ def _clarify_details(facts: ReplyFacts) -> Decision:
     return Decision("ask_details", "DETAILS_MISSING", f"Still needed: {missing}.")
 
 
-def _offer(facts: ReplyFacts, offers: list[str], code: str, reason: str) -> Decision:
+def _offer(facts: ReplyFacts, offers: list[str], code: str, reason: str, slot: str | None = None) -> Decision:
     if not offers:
         return Decision("handoff", "NO_FREE_SLOTS", "No other slot is free tomorrow, so a human will help.")
     if code != "SLOT_VAGUE" and facts.clarifications >= MAX_CLARIFICATIONS:
         return Decision("handoff", "SLOT_STILL_UNCLEAR",
                         f"No slot agreed after {MAX_CLARIFICATIONS} clarifications, so a human will help.")
-    return Decision("offer_slots", code, reason, offers=offers)
+    return Decision("offer_slots", code, reason, slot=slot, offers=offers)
 
 
 PERIODS = (

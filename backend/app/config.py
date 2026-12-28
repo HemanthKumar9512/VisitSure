@@ -9,8 +9,8 @@ from dotenv import load_dotenv
 ROOT = Path(__file__).resolve().parents[2]
 load_dotenv(ROOT / ".env")
 
-DATABASE_URL = os.getenv("DATABASE_URL", "postgresql://visitsure:visitsure@localhost:5433/visitsure")
-MONGODB_URL = os.getenv("MONGODB_URL", "mongodb://localhost:27018")
+DATABASE_URL = os.getenv("DATABASE_URL", "postgresql://visitsure:visitsure@127.0.0.1:5433/visitsure")
+MONGODB_URL = os.getenv("MONGODB_URL", "mongodb://127.0.0.1:27018")
 MONGODB_DB = os.getenv("MONGODB_DB", "visitsure")
 
 IST = ZoneInfo("Asia/Kolkata")

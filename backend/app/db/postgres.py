@@ -146,6 +146,18 @@ def hold_for_waiting(waiting_id: int, slot: str, technician_id: int, day: date) 
         raise
 
 
+def unconfirm(visit_id: int) -> None:
+    """Keep the slot but stop treating the visit as confirmed."""
+    with engine.begin() as conn:
+        conn.execute(text(f"UPDATE schedule SET status = 'held', updated_at = now() WHERE visit_id = :id AND {ACTIVE}"),
+                     {"id": visit_id})
+        conn.execute(text("UPDATE visits SET status = 'booked' WHERE id = :id"), {"id": visit_id})
+
+
+def set_do_not_call(customer_id: int) -> None:
+    execute("UPDATE customers SET do_not_call = TRUE, do_not_call_at = now() WHERE id = :id", id=customer_id)
+
+
 class _NoFreeTechnician(Exception):
     pass
 

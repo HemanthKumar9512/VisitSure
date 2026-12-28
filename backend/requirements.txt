@@ -13,7 +13,8 @@ pydantic==2.14.4
 sqlalchemy==2.1.10
 psycopg[binary,pool]==3.3.11
 pymongo==4.20.3
-python-dotenv
-tzdata
+python-dotenv==1.2.5
+tzdata==2026.6
 pytest==9.2.0
-httpx
+httpx==0.29.0
+pytest-xdist==3.9.0
