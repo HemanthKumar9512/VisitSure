@@ -219,5 +219,3 @@ Also useful: [review notes](docs/REVIEW_NOTES.md) and the [demo script](docs/DEM
 ## AI tools used
 
 I wrote the specification and rules. Claude Code (Claude Opus 5.6) wrote most of the code, tests and documents from it, and ran the tests. Gemini is the model inside the product.
-#   V i s i t S u r e  
- 
