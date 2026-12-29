@@ -9,6 +9,10 @@
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-0d211c?style=for-the-badge&logo=postgresql&logoColor=6fe3c0)
 ![MongoDB](https://img.shields.io/badge/MongoDB-0d211c?style=for-the-badge&logo=mongodb&logoColor=6fe3c0)
 
+### [Open the live demo](https://visitsure-q9od.onrender.com)
+
+The free server sleeps when idle, so the first visit can take about a minute.
+
 **[Quick start](#quick-start)** · **[How it works](#how-it-works)** · **[Results](#results)** · **[Proof for each requirement](#proof-for-each-requirement)** · **[Limitations](#limitations)**
 
 </div>
