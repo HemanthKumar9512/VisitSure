@@ -12,6 +12,7 @@ from typing import Any, Literal
 from fastapi import FastAPI, HTTPException
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import StreamingResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from app import calls, config, day
@@ -30,12 +31,23 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     global loop
     loop = asyncio.get_running_loop()
     calls.on_event = publish
-    if postgres.fetch_one("SELECT to_regclass('schedule') AS t")["t"] is None:
-        reset()
+    load_todays_demo()
     yield
 
 
 app = FastAPI(title="VisitSure", lifespan=lifespan)
+
+
+def load_todays_demo() -> None:
+    """The demo schedule is always for tomorrow. On a new day the old one is replaced."""
+    if not busy.acquire(blocking=False):
+        return  # a call or simulation is running, so leave its data alone
+    try:
+        exists = postgres.fetch_one("SELECT to_regclass('schedule') AS t")["t"] is not None
+        if not exists or not postgres.fetch_one("SELECT 1 FROM schedule WHERE visit_date >= :d", d=config.tomorrow()):
+            reset()
+    finally:
+        busy.release()
 
 
 # --- Live updates -----------------------------------------------------------
@@ -68,6 +80,7 @@ async def events() -> StreamingResponse:
 @app.get("/api/state")
 def state() -> dict[str, Any]:
     """Everything the main screen shows."""
+    load_todays_demo()
     db = mongo.database()
     recent = list(db.call_transcripts.find({}, {"turns": 0, "_id": 0}).sort("created_at", -1).limit(30))
     return jsonable_encoder({
@@ -87,6 +100,7 @@ def state() -> dict[str, Any]:
                                          ORDER BY w.priority, w.joined_at"""),
         "cases": [{"id": str(case.pop("_id")), **case} for case in mongo.open_cases()],
         "calls": recent,
+        "decisions": list(db.decision_logs.find({}, {"_id": 0}).sort("created_at", -1).limit(12)),
         "impact": day.impact(),
         "running": busy.locked(),
     })
@@ -248,3 +262,9 @@ def _temporary_visits(date: Any) -> list[dict[str, Any]]:
             """INSERT INTO visits (customer_id, visit_date, appliance)
                VALUES (1, :d, 'Double-booking test'), (2, :d, 'Double-booking test') RETURNING id"""), {"d": date})
         return [dict(row) for row in rows.mappings()]
+
+
+# When the frontend has been built, as in the Docker image, one server gives out both the page and the API.
+DIST = config.ROOT / "frontend" / "dist"
+if DIST.exists():
+    app.mount("/", StaticFiles(directory=DIST, html=True))

@@ -3,9 +3,11 @@ import { flushSync } from 'react-dom'
 import { api, type CallDetail, type Decision, type LiveEvent, type Race, type State } from './api'
 import { Board } from './Board'
 import { CallPanel } from './CallPanel'
-import { RaceDialog, WhyDialog } from './Dialogs'
+import { CasesDialog, RaceDialog, WhyDialog, type CaseResults } from './Dialogs'
 import { FlowGraph } from './FlowGraph'
-import { CustomerList, HumanQueue, WaitingList } from './Lists'
+import { Header } from './Header'
+import { Icon } from './Icon'
+import { CustomerList, DecisionFeed, HumanQueue, WaitingList } from './Lists'
 import { speak, stopSpeaking } from './voice'
 
 type Notice = { text: string; bad?: boolean }
@@ -15,6 +17,9 @@ export default function App() {
   const [call, setCall] = useState<CallDetail | null>(null)
   const [scenarios, setScenarios] = useState<{ number: number; title: string }[]>([])
   const [node, setNode] = useState<string | null>(null)
+  const [visited, setVisited] = useState<string[]>([])
+  const [results, setResults] = useState<CaseResults>({})
+  const [showCases, setShowCases] = useState(false)
   const [running, setRunning] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<Notice | null>(null)
@@ -70,9 +75,11 @@ export default function App() {
       if (event.type === 'node') { nodeQueue.current.push(event.node!); return }
       if (event.type === 'run_started') { setRunning(event.name!); setNotice(null) }
       if (event.type === 'reset') openCall(null)
-      if (event.type === 'call_started') openCall(event.call_id!)
+      if (event.type === 'call_started') { nodeQueue.current = []; setVisited([]); openCall(event.call_id!) }
       if (event.type === 'run_finished') {
         setRunning(null)
+        const number = Number(event.name?.match(/^Case (\d)$/)?.[1])
+        if (number && event.checks) setResults((old) => ({ ...old, [number]: event.checks! }))
         const failed = Object.entries(event.checks ?? {}).filter(([, ok]) => !ok).map(([name]) => name)
         setNotice(event.error ? { text: `${event.name} stopped: ${event.error}`, bad: true }
           : failed.length ? { text: `${event.name} failed: ${failed.join('; ')}`, bad: true }
@@ -83,7 +90,7 @@ export default function App() {
     }
     connect()
     // Steps finish in milliseconds, so they are shown one by one at a speed people can follow.
-    const ticker = window.setInterval(() => { const next = nodeQueue.current.shift(); if (next && next !== '__interrupt__') setNode(next) }, 220)
+    const ticker = window.setInterval(() => { const next = nodeQueue.current.shift(); if (next && next !== '__interrupt__') { setNode(next); setVisited((old) => [...old, next]) } }, 220)
     return () => { source.close(); window.clearTimeout(retry); window.clearInterval(ticker); window.clearTimeout(timer) }
   }, [refresh, openCall, fail])
 
@@ -95,70 +102,66 @@ export default function App() {
     try { await work(); await refresh() } catch (error) { fail(error) } finally { setBusy(false) }
   }
 
+  useEffect(() => {
+    if (!notice || notice.bad) return
+    const id = window.setTimeout(() => setNotice(null), 7000)
+    return () => window.clearTimeout(id)
+  }, [notice])
+
   if (!state) {
     return (
-      <main className="mx-auto max-w-xl p-8">
-        <h1 className="text-2xl font-semibold">VisitSure</h1>
-        {notice ? <><p role="alert" className="mt-3 text-danger">{notice.text}</p><button type="button" onClick={refresh} className="mt-3 min-h-10 rounded bg-accent px-4 font-semibold text-white">Try again</button></>
-          : <p role="status" className="mt-3 text-soft">Loading tomorrow’s schedule…</p>}
+      <main className="grid min-h-screen place-items-center bg-night p-6 text-center text-white">
+        <div>
+          <h1 className="text-4xl font-semibold">VisitSure</h1>
+          {notice ? <><p role="alert" className="mt-3 text-coral">{notice.text}</p><button type="button" onClick={refresh} className="mt-4 min-h-11 rounded-md bg-mint px-5 font-semibold text-night">Try again</button></>
+            : <p role="status" className="mt-2 text-night-soft">Loading tomorrow’s schedule…</p>}
+        </div>
       </main>
     )
   }
 
   const locked = busy || running !== null || state.running
-  const { impact } = state
-  const figures: [string, number, string][] = [
-    ['Confirmed visits', impact.confirmed_visits, 'of 12 slots'], ['Freed slots refilled', impact.refilled_slots, 'from the waiting list'],
-    ['Danger cases caught', impact.urgent_cases, 'sent to a person first'], ['Other cases for a person', impact.other_human_cases, 'not guessed'],
-    ['Double bookings', impact.double_bookings, 'blocked by the database'],
-  ]
+  const showWhy = (d: Decision) => setWhy({ title: d.customer_name ?? 'Waiting list', decisions: [d] })
 
   return (
-    <div className="mx-auto max-w-[96rem] p-3 sm:p-6">
-      <header className="flex flex-wrap items-end justify-between gap-4 pb-5">
-        <div>
-          <p className="font-semibold text-accent">VisitSure</p>
-          <h1 className="text-3xl font-semibold leading-tight tracking-tight">{new Date(`${state.date}T00:00`).toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })}</h1>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <button type="button" disabled={locked} onClick={() => act(api.runDay)} className="min-h-11 rounded bg-accent px-4 font-semibold text-white">Run the full day</button>
-          <select aria-label="Run a test case" value="" disabled={locked} onChange={(e) => act(() => api.runCase(Number(e.target.value)))} className="min-h-11 max-w-60 rounded border border-line bg-panel px-3 font-medium">
-            <option value="" disabled>Run a test case</option>
-            {scenarios.map((s) => <option key={s.number} value={s.number}>{s.number}. {s.title}</option>)}
-          </select>
-          <button type="button" disabled={locked} onClick={() => act(async () => setRace(await api.doubleBook()))} className="min-h-11 rounded border border-line bg-panel px-4 font-medium">Try to double-book</button>
-          <button type="button" disabled={locked} onClick={() => act(api.reset)} className="min-h-11 rounded border border-line bg-panel px-4 font-medium">Reset data</button>
-        </div>
-      </header>
+    <>
+      <Header state={state} locked={locked} running={running} onDay={() => act(api.runDay)} onCases={() => setShowCases(true)}
+        onRace={() => act(async () => setRace(await api.doubleBook()))} onReset={() => act(api.reset)} />
 
-      <div role={notice?.bad ? 'alert' : 'status'} className="empty:hidden">
-        {(notice || running) && <p className={`mb-4 rounded-md px-4 py-3 font-medium ${notice?.bad ? 'bg-danger-soft text-danger' : 'bg-accent-soft text-accent'}`}>{notice?.text ?? `${running} is running. Calls appear as they happen.`}</p>}
-      </div>
-
-      <main className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem] xl:grid-cols-[minmax(0,1fr)_27rem]">
+      <main className="mx-auto grid max-w-[100rem] items-start gap-4 p-3 sm:p-6 lg:grid-cols-[minmax(0,1fr)_23rem] xl:grid-cols-[minmax(0,1fr)_28rem]">
         {/* On a phone the order is board, call and cases, then the rest. */}
         <div className="contents lg:grid lg:min-w-0 lg:gap-4">
-          <Board state={state} onSelect={(b) => api.why(b.visit_id).then((decisions) => setWhy({ title: `Why: ${b.customer}`, decisions }), fail)} />
-          <div className="order-3 grid min-w-0 gap-4">
-          <FlowGraph active={node} />
-          <section aria-label="Results of this simulation" className="rounded-lg bg-panel p-4 sm:p-6">
-            <h2 className="text-lg font-semibold">Results so far <span className="font-normal text-soft">(simulation)</span></h2>
-            <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-4 md:grid-cols-5">
-              {figures.map(([label, value, note]) => <div key={label} className="flex flex-col-reverse justify-end"><dt className="text-sm leading-snug"><span className="font-medium">{label}</span><span className="block text-soft">{note}</span></dt><dd className="text-3xl font-semibold tabular-nums">{value}</dd></div>)}
-            </dl>
-          </section>
-          <WaitingList state={state} />
+          <Board state={state} onCallVisit={call?.waiting_for === 'wait_for_customer' ? call.visit_id : null}
+            onSelect={(b) => api.why(b.visit_id).then((decisions) => setWhy({ title: b.customer, decisions }), fail)} />
+          <div className="order-3 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4">
+            <FlowGraph active={node} visited={visited} />
+            <div className="grid items-start gap-4 xl:grid-cols-2">
+              <DecisionFeed decisions={state.decisions} onWhy={showWhy} />
+              <WaitingList state={state} />
+            </div>
           </div>
         </div>
-        <div className="order-2 grid min-w-0 gap-4">
+        <div className="order-2 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4">
           {call ? <CallPanel key={call.call_id} call={call} busy={locked} simulated={running !== null} speaking={speaking} onSpeaking={setSpeaking} onClose={() => openCall(null)}
-              onTurn={(type, value) => act(() => api.turn(call.call_id, type, value))} onWhy={(d) => setWhy({ title: `Why: ${call.customer_name}`, decisions: [d] })} />
+              onTurn={(type, value) => act(() => api.turn(call.call_id, type, value))} onWhy={showWhy} />
             : <CustomerList state={state} busy={locked} onOpen={(c) => openCall(c.call_id)} onCall={(c) => act(async () => openCall((await api.startCall(c)).call_id))} />}
           <HumanQueue cases={state.cases} busy={locked} onResolve={(c, action) => act(() => api.resolve(c.id, action))} />
         </div>
       </main>
+
+      <div role={notice?.bad ? 'alert' : 'status'} className="pointer-events-none fixed inset-x-3 bottom-4 z-10 flex justify-center">
+        {(notice || running) && (
+          <div className={`pointer-events-auto flex max-w-xl animate-arrive items-center gap-3 rounded-lg px-4 py-3 font-medium text-white shadow-[0_8px_28px_rgb(13_33_28/.35)] ${notice?.bad ? 'bg-danger' : 'bg-night'}`}>
+            <Icon name={notice ? (notice.bad ? 'alert' : 'check') : 'phone'} className={`size-5 ${notice?.bad ? '' : 'text-mint'}`} />
+            <p>{notice?.text ?? `${running} is running. Calls appear as they happen.`}</p>
+            {notice && <button type="button" aria-label="Dismiss message" onClick={() => setNotice(null)} className="-mr-2 grid size-9 place-items-center rounded-md hover:bg-white/15"><Icon name="close" className="size-4" /></button>}
+          </div>
+        )}
+      </div>
+
+      {showCases && <CasesDialog scenarios={scenarios} results={results} onClose={() => setShowCases(false)} onRun={(n) => { setShowCases(false); act(() => api.runCase(n)) }} />}
       {why && <WhyDialog {...why} onClose={() => setWhy(null)} />}
       {race && <RaceDialog race={race} onClose={() => setRace(null)} />}
-    </div>
+    </>
   )
 }

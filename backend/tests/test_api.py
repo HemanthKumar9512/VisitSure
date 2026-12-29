@@ -49,3 +49,10 @@ def test_bad_requests(client) -> None:
     client.post(f"/api/calls/{call['call_id']}/turns", json={"type": "key", "value": "2"})
     assert client.post(f"/api/calls/{call['call_id']}/turns", json={"type": "key", "value": "1"}).status_code == 409
     assert client.post("/api/run/case/99").status_code == 404
+
+
+def test_yesterdays_demo_is_replaced_on_a_new_day(client) -> None:
+    postgres.execute("UPDATE schedule SET visit_date = visit_date - 1")
+    state = client.get("/api/state").json()
+    assert len(state["bookings"]) == 10
+    assert client.get("/api/state").json()["bookings"] == state["bookings"]
