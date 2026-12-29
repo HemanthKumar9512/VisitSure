@@ -56,26 +56,7 @@ The **Simulation** tab plays a full day or any of the 8 test cases. It has its o
 
 ## How it works
 
-```mermaid
-flowchart LR
-    C([Customer]) --> UI[React app]
-    T([Team]) --> UI
-    UI <--> API[FastAPI]
-    API --> G{{LangGraph call flow}}
-    G --> A1[Calling agent]
-    G --> A2[Detail agent]
-    G --> A3[Decision agent]
-    A2 --> M[Gemini]
-    A3 --> R[policy.py rules]
-    A3 -. question .-> F[FAQ and price list]
-    A3 -. unclear or urgent .-> H([Human])
-    A3 --> P[(PostgreSQL)]
-    G --> D[(MongoDB)]
-    G -. traces .-> L[LangSmith]
-
-    classDef agent fill:#daeee8,stroke:#0a6b5c,color:#13211d
-    class A1,A2,A3 agent
-```
+![Architecture: the React app, FastAPI, the LangGraph call flow, three agents, both databases and Gemini](docs/images/architecture.png)
 
 1. **Calling agent** checks the do-not-call list, plays the menu, and saves every key press and missed call.
 2. **Detail agent** turns speech into JSON. A phrase list also checks for danger and "do not call", so safety never depends on the model alone.
@@ -113,7 +94,7 @@ A partial unique index covers every `held` or `confirmed` slot. If two requests 
 | Check | Result | Evidence |
 | :-- | :-- | :-- |
 | Required test cases, real Gemini | **8 of 8 passed** | [Test results](docs/TEST_RESULTS.md) |
-| Automated tests, fake model and real databases | **92 of 92 passed** | [Tests](backend/tests) |
+| Automated tests, fake model and real databases | **93 of 93 passed** | [Tests](backend/tests) |
 | Replies with every field right | **39 of 40** | [Evaluation](docs/EVALUATION.md) |
 | Danger replies caught | **3 of 3** | [Evaluation](docs/EVALUATION.md) |
 | Full simulated day | **14 calls, 9 confirmed, 3 slots refilled, 0 double bookings** | [Full-day run](docs/FULL_DAY_RUN.md) |

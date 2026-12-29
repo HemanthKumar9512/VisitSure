@@ -38,7 +38,7 @@ def build_graph() -> StateGraph:
 
 @lru_cache
 def get_graph() -> CompiledStateGraph:
-    pool = ConnectionPool(config.DATABASE_URL, min_size=1, max_size=5, open=True,
+    pool = ConnectionPool(config.DATABASE_URL, min_size=1, max_size=5, open=True, check=ConnectionPool.check_connection,
                           kwargs={"autocommit": True, "prepare_threshold": 0, "row_factory": dict_row})
     checkpointer = PostgresSaver(pool)
     checkpointer.setup()

@@ -1,0 +1,18 @@
+flowchart LR
+    C([Customer]) --> UI[React app]
+    T([Team]) --> UI
+    UI <--> API[FastAPI]
+    API --> G{{LangGraph call flow}}
+    G --> A1[Calling agent]
+    G --> A2[Detail agent]
+    G --> A3[Decision agent]
+    A2 --> M[Gemini]
+    A3 --> R[policy.py rules]
+    A3 -. question .-> F[FAQ and price list]
+    A3 -. unclear or urgent .-> H([Human])
+    A3 --> P[(PostgreSQL)]
+    G --> D[(MongoDB)]
+    G -. traces .-> L[LangSmith]
+
+    classDef agent fill:#daeee8,stroke:#0a6b5c,color:#13211d
+    class A1,A2,A3 agent

@@ -82,3 +82,14 @@ def test_a_simulated_call_waits_until_its_line_was_heard(client, monkeypatch) ->
     assert wait_for(lambda: lines() == 3)  # the key press and the next reply
     client.post("/api/run/stop")
     assert wait_for(lambda: not api.busy.locked(), 5)
+
+
+def test_calls_work_after_the_database_drops_its_connections(client) -> None:
+    """A free database can restart at any time. The next call must open new connections by itself."""
+    visit = client.get("/api/state").json()["to_call"][0]
+    ids = {"customer_id": visit["customer_id"], "visit_id": visit["visit_id"]}
+    call = client.post("/api/calls", json=ids).json()
+    postgres.fetch_all("""SELECT pg_terminate_backend(pid) FROM pg_stat_activity
+                          WHERE datname = current_database() AND pid <> pg_backend_pid()""")
+    reply = client.post(f"/api/calls/{call['call_id']}/turns", json={"type": "key", "value": "1"})
+    assert reply.status_code == 200
