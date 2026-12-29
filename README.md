@@ -1,128 +1,223 @@
-# VisitSure
+<div align="center">
 
-VisitSure is a voice AI agent that confirms home appliance repair visits. It calls tomorrow's customers, understands replies in English, Hindi and Hinglish, and builds a technician schedule without double bookings.
+<img src="docs/images/banner.png" alt="VisitSure: every repair visit, confirmed" width="100%">
 
-![The control room after a full day](docs/images/laptop.png)
+![Python](https://img.shields.io/badge/Python_3.12-0d211c?style=for-the-badge&logo=python&logoColor=6fe3c0)
+![FastAPI](https://img.shields.io/badge/FastAPI-0d211c?style=for-the-badge&logo=fastapi&logoColor=6fe3c0)
+![LangGraph](https://img.shields.io/badge/LangGraph-0d211c?style=for-the-badge&logo=langgraph&logoColor=6fe3c0)
+![React](https://img.shields.io/badge/React_19-0d211c?style=for-the-badge&logo=react&logoColor=6fe3c0)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-0d211c?style=for-the-badge&logo=postgresql&logoColor=6fe3c0)
+![MongoDB](https://img.shields.io/badge/MongoDB-0d211c?style=for-the-badge&logo=mongodb&logoColor=6fe3c0)
 
-![The team reviewing requests](docs/images/bookings.png)
+**[Quick start](#quick-start)** · **[How it works](#how-it-works)** · **[Results](#results)** · **[Proof for each requirement](#proof-for-each-requirement)** · **[Limitations](#limitations)**
 
-**The model understands language. Plain Python rules decide. PostgreSQL enforces.** The model can never book, cancel or judge safety on its own.
+</div>
 
-Customers sign in, book a slot and follow its status. The team reviews each request and runs the calls. Phone calls are simulated by text or browser voice.
+---
 
-## Who can do what
+Repair technicians lose hours to locked doors. **VisitSure calls tomorrow's customers, confirms who will be home, refills cancelled slots from a waiting list, and gives the team a schedule without double bookings.**
 
-| | Customer | Team |
-| --- | --- | --- |
-| Create an account | Yes, on the sign-in page | No. It comes from `TEAM_EMAIL` and `TEAM_PASSWORD` in `.env` |
-| Book, move or cancel | Own visits, up to 7 days ahead | Any visit, and bookings for people who phone in |
-| Approve or decline | No | Yes, with a message to the customer |
-| Calls, human cases and simulation | No | Yes |
+> **The model understands language. Plain Python rules decide. PostgreSQL enforces.**
+> The model can never book, cancel or judge safety on its own.
 
-A request holds its slot at once, so nobody else can take it while the team decides. The day before the visit, the agent calls the approved customer to confirm.
+![The control room after a full simulated day](docs/images/laptop.png)
 
-**The simulation has its own data.** Real bookings use the PostgreSQL schema `live` and the MongoDB database `visitsure_live`. The simulation uses `public` and `visitsure`. Reset, the test cases and the full day never touch a real booking.
+## What it does
 
-## Setup
+| Feature | What happens |
+| :-- | :-- |
+| **Understands real speech** | Replies in English, Hindi or Hinglish become checked JSON: problem, landmark, slot and intent |
+| **Puts safety first** | A burning smell, sparks or gas stops the normal call, gives safety advice and alerts a person |
+| **Never double-books** | A database index allows one active visit per technician and slot, even when requests arrive together |
+| **Refills cancelled slots** | A freed slot is held for the best waiting customer, who is called at once |
+| **Answers from documents only** | Prices and policies come from the FAQ and price list. If the answer is not there, a person gets the question |
+| **Explains every decision** | Each one is saved with the customer's words, the JSON, the rule and a one-line reason |
 
-You need Docker Desktop, Python 3.12, Node 22 and a free [Gemini API key](https://aistudio.google.com/apikey). A free [LangSmith](https://smith.langchain.com) key is optional. These commands are for Windows PowerShell.
+## Two sides of the app
+
+<table>
+<tr>
+<td width="50%"><img src="docs/images/customer.png" alt="Customer page: choose a day and slot, and follow each visit"></td>
+<td width="50%"><img src="docs/images/bookings.png" alt="Team page: requests to review beside the schedule"></td>
+</tr>
+<tr>
+<td valign="top"><b>Customers</b> create an account, book up to 7 days ahead, move or cancel their own visits, and follow each request.</td>
+<td valign="top"><b>The team</b> approves, declines or moves requests, adds bookings for people who phone in, and runs the calls.</td>
+</tr>
+</table>
+
+A request holds its slot at once, so nobody else can take it while the team decides. The day before the visit, the agent calls the customer to confirm. Calls are simulated in the browser, by voice or text.
+
+The **Simulation** tab plays a full day or any of the 8 test cases. It has its own data, so a reset never touches a real booking.
+
+## How it works
+
+```mermaid
+flowchart LR
+    C([Customer]) --> UI[React app]
+    T([Team]) --> UI
+    UI <--> API[FastAPI]
+    API --> G{{LangGraph call flow}}
+    G --> A1[Calling agent]
+    G --> A2[Detail agent]
+    G --> A3[Decision agent]
+    A2 --> M[Gemini]
+    A3 --> R[policy.py rules]
+    A3 -. question .-> F[FAQ and price list]
+    A3 -. unclear or urgent .-> H([Human])
+    A3 --> P[(PostgreSQL)]
+    G --> D[(MongoDB)]
+    G -. traces .-> L[LangSmith]
+
+    classDef agent fill:#daeee8,stroke:#0a6b5c,color:#13211d
+    class A1,A2,A3 agent
+```
+
+1. **Calling agent** checks the do-not-call list, plays the menu, and saves every key press and missed call.
+2. **Detail agent** turns speech into JSON. A phrase list also checks for danger and "do not call", so safety never depends on the model alone.
+3. **Decision agent** passes the facts to [`policy.py`](backend/app/policy.py), which returns one action and one reason.
+4. **Human handoff** pauses the graph until a person keeps or releases the slot.
+
+The rules run in this order: danger, do not call, cancel or not at home, question, slot choice, normal confirmation.
+
+<details>
+<summary><b>See the full LangGraph flow</b></summary>
+
+<br>
+
+![Every node and route in the call graph](docs/images/flow_diagram.png)
+
+An automated test checks that this diagram matches the real graph.
+
+</details>
+
+### Why two databases
+
+| Database | What it holds | Why it fits |
+| :-- | :-- | :-- |
+| **PostgreSQL** | Customers, technicians, visits, schedule, waiting list, call responses | These records refer to each other and must obey strict rules. That needs keys, constraints and transactions |
+| **MongoDB** | Transcripts, extracted JSON, decision logs, human cases | Every call has a different shape. One nested document keeps it together without many empty columns |
+
+LangGraph checkpoints are also in PostgreSQL, so a paused call survives a restart.
+
+### How double booking is prevented
+
+A partial unique index covers every `held` or `confirmed` slot. If two requests arrive together, PostgreSQL accepts one and rejects the other, and the app then shows other free slots. Moving a visit frees the old slot and books the new one in a single transaction, so a failure keeps the old slot. Tests prove this with simultaneous requests, and **Try to double-book** shows it live.
+
+## Results
+
+| Check | Result | Evidence |
+| :-- | :-- | :-- |
+| Required test cases, real Gemini | **8 of 8 passed** | [Test results](docs/TEST_RESULTS.md) |
+| Automated tests, fake model and real databases | **92 of 92 passed** | [Tests](backend/tests) |
+| Replies with every field right | **39 of 40** | [Evaluation](docs/EVALUATION.md) |
+| Danger replies caught | **3 of 3** | [Evaluation](docs/EVALUATION.md) |
+| Full simulated day | **14 calls, 9 confirmed, 3 slots refilled, 0 double bookings** | [Full-day run](docs/FULL_DAY_RUN.md) |
+
+The accuracy set is small, and Claude Code drafted its replies and labels as well as the prompt. Real calls will be harder.
+
+## Quick start
+
+**You need** Docker Desktop, Python 3.12, Node 22 or newer, and a free [Gemini API key](https://aistudio.google.com/apikey). A [LangSmith](https://smith.langchain.com) key is optional. The commands are for Windows PowerShell.
+
+**1. Settings.** In `.env`, add `GOOGLE_API_KEY` and choose a `TEAM_PASSWORD`. Then add `LANGSMITH_API_KEY`, or set `LANGSMITH_TRACING=false`.
 
 ```powershell
-# 1. Settings: add GOOGLE_API_KEY and choose a TEAM_PASSWORD in .env. Add LANGSMITH_API_KEY too, or set LANGSMITH_TRACING=false.
 Copy-Item .env.example .env
 notepad .env
+```
 
-# 2. Databases
+**2. Databases and backend**
+
+```powershell
 docker compose up -d --wait
-
-# 3. Backend
 cd backend
 py -3.12 -m venv .venv
 .venv\Scripts\python -m pip install -r requirements.txt
 .venv\Scripts\python -m app.db.seed
 .venv\Scripts\python -m uvicorn app.api:app --port 8000
+```
 
-# 4. Frontend, in a second terminal
+**3. Frontend, in a second terminal**
+
+```powershell
 cd frontend
 npm install
 npm run dev
 ```
 
-Open http://127.0.0.1:5173. Sign in with the team account from `.env`, or create a customer account. The first question a customer asks downloads a 220 MB embedding model once.
+**4. Open http://127.0.0.1:5173.** Sign in with `TEAM_EMAIL` and `TEAM_PASSWORD` from `.env`, or create a customer account.
 
-If LangSmith answers 403, set `LANGSMITH_ENDPOINT` to your account's region, as shown in `.env.example`.
+The first question a customer asks downloads a 220 MB embedding model once. If LangSmith answers 403, set `LANGSMITH_ENDPOINT` to your account's region, as shown in `.env.example`.
 
-On a new day, the app replaces yesterday's simulation data with a schedule for tomorrow.
+<details>
+<summary><b>Tests and other commands</b></summary>
 
-## Hosting
+<br>
 
-`Dockerfile` puts the page and the API in one container. `render.yaml` sets up a free Render web service and a free PostgreSQL database. MongoDB runs on a free Atlas cluster. Render asks for `MONGODB_URL` and `GOOGLE_API_KEY`, and creates `TEAM_PASSWORD` itself, so no secret is in the repository.
-
-The free plan has 512 MB of memory, which is too little for the local embedding model. The container therefore uses Gemini embeddings (`EMBEDDINGS=gemini`). With them it peaked at 180 MB in a test with a 512 MB limit.
-
-## Commands
-
-From `backend`:
+Run these from `backend`:
 
 | Command | What it does |
-| --- | --- |
-| `.venv\Scripts\python -m app.db.seed` | Restore the starting data |
+| :-- | :-- |
 | `.venv\Scripts\python scripts\check_setup.py` | Check both databases and the model |
 | `.venv\Scripts\python -m pytest` | Run the tests with a fake model, using no quota |
 | `.venv\Scripts\python -m scripts.run_scenarios` | Run the 8 cases with the real model |
 | `.venv\Scripts\python -m scripts.run_day` | Run the full day with the real model |
-| `.venv\Scripts\python -m scripts.make_traces` | Create one successful and one failed trace |
 | `.venv\Scripts\python -m scripts.evaluate` | Measure accuracy on 40 replies |
+| `.venv\Scripts\python -m scripts.make_traces` | Create one successful and one failed trace |
+| `.venv\Scripts\python -m app.db.seed` | Reset the simulation data |
 
-## How it works
+</details>
 
-![Flow diagram](docs/images/flow_diagram.png)
+<details>
+<summary><b>Deploy on free plans</b></summary>
 
-- **Calling agent:** checks the do-not-call list, plays the menu, and saves every key press and missed call.
-- **Detail agent:** turns free text into JSON. A phrase list checks for danger and "do not call" as well.
-- **Decision agent:** gives the facts to `policy.py`, which returns one action and a one-line reason. It also refills freed slots.
-- **FAQ:** answers from the FAQ and price list. Code rejects an answer with no valid source or with a number the source does not contain.
-- **Human handoff:** the graph pauses until a person keeps or releases the slot.
+<br>
 
-The rules run in this order: danger, do not call, cancel or not at home, question, slot choice, normal confirmation.
+[`Dockerfile`](Dockerfile) puts the page and the API in one container. [`render.yaml`](render.yaml) sets up a Render web service and PostgreSQL. MongoDB runs on an Atlas cluster.
 
-## Which data goes where
+1. Create a free Atlas cluster and copy its connection string.
+2. In Render, choose **New**, then **Blueprint**, and select this repository.
+3. Enter `MONGODB_URL` and `GOOGLE_API_KEY`. Render creates `TEAM_PASSWORD` and shows it under **Environment**.
 
-| Database | Data | Why |
-| --- | --- | --- |
-| PostgreSQL | Customers, technicians, visits, waiting list, call responses, schedule | These records refer to each other and must obey strict rules, such as one visit per technician slot. That needs keys, constraints and transactions |
-| MongoDB | Transcripts, extracted JSON, decision logs, human cases | Each call has a different number of turns, and each decision different evidence. One nested document keeps it together without many empty columns |
+The local embedding model does not fit in 512 MB of memory, so the container uses Gemini embeddings. With them it peaked at 180 MB in a test with that limit.
 
-The LangGraph checkpoints are also in PostgreSQL, so a paused call survives a restart. The schema, queries and real output are in [DATABASE_PROOF.md](docs/DATABASE_PROOF.md).
+</details>
 
-## How double booking is prevented
+## Proof for each requirement
 
-A partial unique index on technician, date and slot covers every `held` or `confirmed` row. If two requests arrive together, PostgreSQL accepts one and rejects the other, and that customer is offered other free slots. Rescheduling frees the old slot and books the new one in one transaction, so a failure keeps the old slot.
+| Requirement | Where to look |
+| :-- | :-- |
+| Calling, detail and decision agents | [`backend/app/agents`](backend/app/agents) |
+| LangGraph state, routing and human handoff | [`graph.py`](backend/app/graph.py), [`state.py`](backend/app/state.py) |
+| LangChain prompts and structured output | [`llm.py`](backend/app/llm.py), [`schemas.py`](backend/app/schemas.py) |
+| RAG on the FAQ and price list | [`rag.py`](backend/app/rag.py), [relevance threshold](docs/RAG_THRESHOLD.md) |
+| PostgreSQL schema, MongoDB document and both queries | [Database proof](docs/DATABASE_PROOF.md) |
+| Integration with a booking platform | [Integration design](docs/INTEGRATION_DESIGN.md) |
+| 8 test cases with transcripts | [Test results](docs/TEST_RESULTS.md) |
+| 10 training samples | [`training_samples.jsonl`](data/training_samples.jsonl) |
 
-Tests prove this with two simultaneous transactions. **Try to double-book** shows it live.
+Also useful: [review notes](docs/REVIEW_NOTES.md) and the [demo script](docs/DEMO_SCRIPT.md).
 
-## Results
+## Security
 
-- **Test cases:** 8 of 8 pass with `gemini-3.5-flash-lite`. See [TEST_RESULTS.md](docs/TEST_RESULTS.md).
-- **Automated tests:** all 92 pass with a fake model and real databases.
-- **Full day (simulation):** 14 calls, 9 confirmed visits, 3 freed slots refilled, 3 cases sent to a person and no double bookings. See [FULL_DAY_RUN.md](docs/FULL_DAY_RUN.md).
-- **Accuracy:** 39 of 40 test replies had every field right, and all 3 danger replies were caught. See [EVALUATION.md](docs/EVALUATION.md).
+- Passwords are stored as scrypt hashes. Session tokens are stored as hashes and sent in an HttpOnly cookie.
+- Roles are checked on the server for every request, and customers can reach only their own visits.
+- After 8 wrong passwords, an email is blocked for 15 minutes.
+- No keys or passwords are in this repository.
 
 ## Limitations
 
-- No real phone calls are made. The browser's speech recognition needs Chrome and may send audio to an online service.
-- The accuracy set is small. Claude Code drafted its replies and labels as well as the prompt, so real calls will be harder.
-- The phrase list does not understand "no", so "no burning smell" also goes to a human.
-- Only tomorrow's slots are handled, and technician skills and travel time are ignored.
+- No real phone calls are made. Speech recognition needs Chrome and may send audio to an online service.
+- The agent calls only about tomorrow's visits. Technician skills and travel time are ignored.
+- The phrase list does not understand "no", so "no burning smell" also goes to a person.
 - Email addresses and phone numbers are not verified, and there is no password reset.
-- All team members share one account, one simulation and one free model limit.
-- The free Gemini plan is slow under load, and Google may use the data to improve its products. Do not enter real personal data.
-- Groq and Ollama can be chosen in `.env`, but I have not tested them.
-
-## More
-
-[Integration design](docs/INTEGRATION_DESIGN.md) · [Review notes](docs/REVIEW_NOTES.md) · [Demo script](docs/DEMO_SCRIPT.md) · [Relevance threshold](docs/RAG_THRESHOLD.md) · [Training samples](data/training_samples.jsonl)
+- The team shares one account, one simulation and one free model limit.
+- Google may use data sent on the free Gemini plan to improve its products, so use made-up details only.
+- Groq and Ollama can be chosen in `.env` but have not been tested.
 
 ## AI tools used
 
 I wrote the specification and rules. Claude Code (Claude Opus 5.6) wrote most of the code, tests and documents from it, and ran the tests. Gemini is the model inside the product.
+#   V i s i t S u r e  
+ 
