@@ -4,7 +4,7 @@ This is a design. The demo in this repository uses mock data and a simulated pho
 
 ![Integration diagram](images/integration_diagram.png)
 
-**Ownership.** The booking platform stays the owner of customers and visits. VisitSure owns calls, slot holds and decisions, and reports every result back.
+**Ownership.** The booking platform stays the owner of customers and visits. VisitSure owns calls, slot holds and decisions, and reports every result back. 
 
 **APIs**
 
