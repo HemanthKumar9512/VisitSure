@@ -185,4 +185,5 @@ def play(scenario: Scenario, pause: Callable[[], None] = lambda: None) -> Run:
         pause()
         run.results.append(calls.send_turn(run.call_id, kind, value))
         run.slots.append(postgres.active_slot(visit["id"]))
+    pause()
     return run

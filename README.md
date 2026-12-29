@@ -4,16 +4,31 @@ VisitSure is a voice AI agent that confirms home appliance repair visits. It cal
 
 ![The control room after a full day](docs/images/laptop.png)
 
+![The team reviewing requests](docs/images/bookings.png)
+
 **The model understands language. Plain Python rules decide. PostgreSQL enforces.** The model can never book, cancel or judge safety on its own.
 
-All customers are made up, and phone calls are simulated by text or browser voice.
+Customers sign in, book a slot and follow its status. The team reviews each request and runs the calls. Phone calls are simulated by text or browser voice.
+
+## Who can do what
+
+| | Customer | Team |
+| --- | --- | --- |
+| Create an account | Yes, on the sign-in page | No. It comes from `TEAM_EMAIL` and `TEAM_PASSWORD` in `.env` |
+| Book, move or cancel | Own visits, up to 7 days ahead | Any visit, and bookings for people who phone in |
+| Approve or decline | No | Yes, with a message to the customer |
+| Calls, human cases and simulation | No | Yes |
+
+A request holds its slot at once, so nobody else can take it while the team decides. The day before the visit, the agent calls the approved customer to confirm.
+
+**The simulation has its own data.** Real bookings use the PostgreSQL schema `live` and the MongoDB database `visitsure_live`. The simulation uses `public` and `visitsure`. Reset, the test cases and the full day never touch a real booking.
 
 ## Setup
 
 You need Docker Desktop, Python 3.12, Node 22 and a free [Gemini API key](https://aistudio.google.com/apikey). A free [LangSmith](https://smith.langchain.com) key is optional. These commands are for Windows PowerShell.
 
 ```powershell
-# 1. Settings: add GOOGLE_API_KEY to .env. Add LANGSMITH_API_KEY too, or set LANGSMITH_TRACING=false.
+# 1. Settings: add GOOGLE_API_KEY and choose a TEAM_PASSWORD in .env. Add LANGSMITH_API_KEY too, or set LANGSMITH_TRACING=false.
 Copy-Item .env.example .env
 notepad .env
 
@@ -33,11 +48,21 @@ npm install
 npm run dev
 ```
 
-Open http://127.0.0.1:5173. The first question a customer asks downloads a 220 MB embedding model once.
+Open http://127.0.0.1:5173. Sign in with the team account from `.env`, or create a customer account. The first question a customer asks downloads a 220 MB embedding model once.
 
 If LangSmith answers 403, set `LANGSMITH_ENDPOINT` to your account's region, as shown in `.env.example`.
 
-Other commands, from `backend`:
+On a new day, the app replaces yesterday's simulation data with a schedule for tomorrow.
+
+## Hosting
+
+`Dockerfile` puts the page and the API in one container. `render.yaml` sets up a free Render web service and a free PostgreSQL database. MongoDB runs on a free Atlas cluster. Render asks for `MONGODB_URL` and `GOOGLE_API_KEY`, and creates `TEAM_PASSWORD` itself, so no secret is in the repository.
+
+The free plan has 512 MB of memory, which is too little for the local embedding model. The container therefore uses Gemini embeddings (`EMBEDDINGS=gemini`). With them it peaked at 180 MB in a test with a 512 MB limit.
+
+## Commands
+
+From `backend`:
 
 | Command | What it does |
 | --- | --- |
@@ -79,7 +104,7 @@ Tests prove this with two simultaneous transactions. **Try to double-book** show
 ## Results
 
 - **Test cases:** 8 of 8 pass with `gemini-3.5-flash-lite`. See [TEST_RESULTS.md](docs/TEST_RESULTS.md).
-- **Automated tests:** all 74 pass with a fake model and real databases.
+- **Automated tests:** all 92 pass with a fake model and real databases.
 - **Full day (simulation):** 14 calls, 9 confirmed visits, 3 freed slots refilled, 3 cases sent to a person and no double bookings. See [FULL_DAY_RUN.md](docs/FULL_DAY_RUN.md).
 - **Accuracy:** 39 of 40 test replies had every field right, and all 3 danger replies were caught. See [EVALUATION.md](docs/EVALUATION.md).
 
@@ -89,7 +114,8 @@ Tests prove this with two simultaneous transactions. **Try to double-book** show
 - The accuracy set is small. Claude Code drafted its replies and labels as well as the prompt, so real calls will be harder.
 - The phrase list does not understand "no", so "no burning smell" also goes to a human.
 - Only tomorrow's slots are handled, and technician skills and travel time are ignored.
-- The control room has no login. It is for local use only.
+- Email addresses and phone numbers are not verified, and there is no password reset.
+- All team members share one account, one simulation and one free model limit.
 - The free Gemini plan is slow under load, and Google may use the data to improve its products. Do not enter real personal data.
 - Groq and Ollama can be chosen in `.env`, but I have not tested them.
 

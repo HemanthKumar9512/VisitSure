@@ -12,8 +12,10 @@ from app import config, llm
 
 EMBEDDING_MODEL = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
 TOP_K = 3
-# Set by scripts/tune_threshold.py; see docs/RAG_THRESHOLD.md
-MIN_SCORE = 0.35
+# "local" runs on this computer. "gemini" is for hosting, where the local model needs too much memory.
+PROVIDER = os.getenv("EMBEDDINGS", "local")
+# Measured by scripts/tune_threshold.py for each model; see docs/RAG_THRESHOLD.md
+MIN_SCORE = {"local": 0.35, "gemini": 0.72}[PROVIDER]
 # Citing one of these means a person still has to give the real answer.
 NEEDS_HUMAN = {"price-final-cost"}
 
@@ -41,6 +43,20 @@ class LocalEmbeddings(Embeddings):
         return self.embed_documents([text])[0]
 
 
+class GeminiEmbeddings(Embeddings):
+    """Hosted embeddings. This model expects the task to be written into the text."""
+
+    def __init__(self) -> None:
+        from langchain_google_genai import GoogleGenerativeAIEmbeddings
+        self._model = GoogleGenerativeAIEmbeddings(model="gemini-embedding-2", output_dimensionality=768)
+
+    def embed_documents(self, texts: list[str]) -> list[list[float]]:
+        return self._model.embed_documents([f"title: none | text: {text}" for text in texts])
+
+    def embed_query(self, text: str) -> list[float]:
+        return self._model.embed_documents([f"task: question answering | query: {text}"])[0]
+
+
 def load_documents() -> list[Document]:
     """One document per '## [id] question' section."""
     documents = []
@@ -53,7 +69,7 @@ def load_documents() -> list[Document]:
 
 @lru_cache
 def get_store() -> InMemoryVectorStore:
-    store = InMemoryVectorStore(LocalEmbeddings())
+    store = InMemoryVectorStore(GeminiEmbeddings() if PROVIDER == "gemini" else LocalEmbeddings())
     store.add_documents(load_documents())
     return store
 

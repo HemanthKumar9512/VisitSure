@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { SLOT_LABEL, type CallDetail, type Decision } from './api'
 import { Icon } from './Icon'
+import type { Settings, Speed } from './playback'
 import { canListen, listen } from './voice'
 
 interface Props {
-  call: CallDetail; busy: boolean; simulated: boolean; speaking: boolean
-  onSpeaking: (on: boolean) => void; onTurn: (type: string, value?: string) => void; onWhy: (decision: Decision) => void; onClose: () => void
+  call: CallDetail; busy: boolean; simulated: boolean; shown: number; settings: Settings
+  onSettings: (change: Partial<Settings>) => void; onInterrupt: () => void; onTurn: (type: string, value?: string) => void; onWhy: (decision: Decision) => void; onClose: () => void
 }
 
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9']
@@ -43,25 +44,41 @@ function Understood({ data }: { data: Record<string, unknown> }) {
   )
 }
 
-export function CallPanel({ call, busy, simulated, speaking, onSpeaking, onTurn, onWhy, onClose }: Props) {
+export function PlaybackControls({ settings, onSettings }: { settings: Settings; onSettings: (change: Partial<Settings>) => void }) {
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+      <button type="button" aria-pressed={settings.sound} onClick={() => onSettings({ sound: !settings.sound })}
+        className={`flex min-h-10 items-center gap-2 rounded-md px-3 font-semibold ${settings.sound ? 'bg-mint text-night' : 'border border-night-line text-night-soft'}`}><Icon name={settings.sound ? 'sound' : 'close'} className="size-[1.15rem]" />{settings.sound ? 'Sound on' : 'Sound off'}</button>
+      <label className="flex items-center gap-2 text-night-soft">Speed
+        <select value={settings.speed} onChange={(e) => onSettings({ speed: e.target.value as Speed })} className="min-h-10 rounded-md border border-night-line bg-night-raised px-2 text-white"><option value="slow">Slow</option><option value="normal">Normal</option><option value="fast">Fast</option></select>
+      </label>
+    </div>
+  )
+}
+
+export function CallPanel({ call, busy, simulated, shown, settings, onSettings, onInterrupt, onTurn, onWhy, onClose }: Props) {
   const [text, setText] = useState('')
   const [language, setLanguage] = useState<'hi' | 'en'>('en')
   const [micMessage, setMicMessage] = useState('')
   const [stopListening, setStop] = useState<(() => void) | null>(null)
   const transcript = useRef<HTMLDivElement>(null)
   const open = call.waiting_for === 'wait_for_customer'
-  const last = call.decisions.at(-1)
-  const heard = [...call.decisions].reverse().find((d) => d.extraction)?.extraction
-  const thinking = open && busy && !simulated
+  const turns = call.turns.slice(0, shown)
+  const settled = shown >= call.turns.length // the result is shown after the line that led to it
+  const last = settled ? call.decisions.at(-1) : undefined
+  const heard = settled && [...call.decisions].reverse().find((d) => d.extraction)?.extraction
+  const thinking = open && busy && !simulated && settled
 
-  useEffect(() => { transcript.current?.scrollTo({ top: transcript.current.scrollHeight, behavior: 'smooth' }) }, [call.turns.length, thinking])
+  useEffect(() => { transcript.current?.scrollTo({ top: transcript.current.scrollHeight, behavior: 'smooth' }) }, [shown, thinking])
 
   function send() {
-    if (text.trim()) { onTurn('speech', text); setText('') }
+    if (text.trim()) {
+      onInterrupt(); onTurn('speech', text); setText('') }
   }
   function toggleMic() {
     if (stopListening) return stopListening()
     setMicMessage('')
+    onInterrupt() // the microphone must not hear the agent's own voice
     const stop = listen(language, (said) => onTurn('speech', said), setMicMessage, () => setStop(null))
     setStop(() => stop)
   }
@@ -79,7 +96,7 @@ export function CallPanel({ call, busy, simulated, speaking, onSpeaking, onTurn,
       </header>
 
       <div ref={transcript} aria-live="polite" className="mt-4 flex max-h-[21rem] min-h-40 flex-col gap-2.5 overflow-y-auto pr-1" tabIndex={0} aria-label="Transcript" role="log">
-        {call.turns.map((turn, i) => (
+        {turns.map((turn, i) => (
           <p key={i} className={`animate-arrive rounded-xl px-3.5 py-2 ${turn.speaker === 'agent' ? 'max-w-[88%] self-start rounded-tl-sm bg-night-raised' : 'max-w-[82%] self-end rounded-tr-sm bg-mint text-night'}`}>
             <span className="sr-only">{turn.speaker}: </span>
             {turn.kind === 'key' ? `Pressed ${turn.text}` : turn.kind === 'no_answer' ? 'No answer' : turn.text}
@@ -87,6 +104,8 @@ export function CallPanel({ call, busy, simulated, speaking, onSpeaking, onTurn,
         ))}
         {thinking && <p role="status" className="flex animate-arrive items-center gap-2 self-start rounded-xl rounded-tl-sm bg-night-raised px-3.5 py-2 text-night-soft"><Wave live />Thinking</p>}
       </div>
+
+      <PlaybackControls settings={settings} onSettings={onSettings} />
 
       {heard && <Understood data={heard} />}
       {last && (
@@ -101,7 +120,7 @@ export function CallPanel({ call, busy, simulated, speaking, onSpeaking, onTurn,
           <h3 className="mb-2 text-sm font-medium text-night-soft">You are the customer. Press a key or reply.</h3>
           <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="Phone keypad">
             {KEYS.map((key) => (
-              <button key={key} type="button" disabled={busy} onClick={() => onTurn('key', key)}
+              <button key={key} type="button" disabled={busy} onClick={() => { onInterrupt(); onTurn('key', key) }}
                 className={`flex h-11 items-center justify-center gap-2 rounded-lg text-lg font-semibold transition-colors ${KEY_HINTS[key] ? 'bg-night-raised enabled:hover:bg-mint enabled:hover:text-night' : 'border border-night-line enabled:hover:bg-night-raised'}`}>
                 {key}{KEY_HINTS[key] && <span className="text-sm font-medium">{KEY_HINTS[key]}</span>}
               </button>
@@ -122,7 +141,6 @@ export function CallPanel({ call, busy, simulated, speaking, onSpeaking, onTurn,
             <label className="flex min-h-10 items-center gap-2">Speak in
               <select value={language} onChange={(e) => setLanguage(e.target.value as 'hi' | 'en')} className="min-h-9 rounded-md border border-night-line bg-night-raised px-2"><option value="en">English</option><option value="hi">हिंदी</option></select>
             </label>
-            <label className="flex min-h-10 items-center gap-2"><input type="checkbox" checked={speaking} onChange={(e) => onSpeaking(e.target.checked)} className="size-4 accent-mint" />Read replies aloud</label>
             <button type="button" disabled={busy} onClick={() => onTurn('no_answer')} className="min-h-10 font-medium text-mint underline underline-offset-4">No answer</button>
           </div>
         </div>

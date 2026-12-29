@@ -3,13 +3,16 @@ import time
 import pytest
 from fastapi.testclient import TestClient
 
-from app import api
+from app import accounts, api
 from app.db import postgres
+
+REAL_WAIT = api.wait_until_heard
 
 
 @pytest.fixture
 def client(fake_model, monkeypatch):
-    monkeypatch.setattr(api, "PAUSE_SECONDS", 0)
+    monkeypatch.setattr(api, "wait_until_heard", lambda: None)
+    monkeypatch.setitem(api.app.dependency_overrides, accounts.team_member, lambda: {"role": "team"})
     with TestClient(api.app) as test_client:
         yield test_client
 
@@ -56,3 +59,26 @@ def test_yesterdays_demo_is_replaced_on_a_new_day(client) -> None:
     state = client.get("/api/state").json()
     assert len(state["bookings"]) == 10
     assert client.get("/api/state").json()["bookings"] == state["bookings"]
+
+
+def wait_for(condition, seconds: float = 20) -> bool:
+    deadline = time.time() + seconds
+    while time.time() < deadline:
+        if condition():
+            return True
+        time.sleep(0.1)
+    return False
+
+
+def test_a_simulated_call_waits_until_its_line_was_heard(client, monkeypatch) -> None:
+    monkeypatch.setattr(api, "wait_until_heard", REAL_WAIT)
+    client.post("/api/run/case/1")
+    recent = lambda: client.get("/api/state").json()["calls"]
+    lines = lambda: len(client.get(f"/api/calls/{recent()[0]['call_id']}").json()["turns"])
+    assert wait_for(lambda: recent() and lines() == 1)
+    time.sleep(1)
+    assert lines() == 1  # still only the greeting, because nobody has heard it yet
+    client.post(f"/api/calls/{recent()[0]['call_id']}/heard", json={"lines": 1})
+    assert wait_for(lambda: lines() == 3)  # the key press and the next reply
+    client.post("/api/run/stop")
+    assert wait_for(lambda: not api.busy.locked(), 5)

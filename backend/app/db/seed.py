@@ -37,11 +37,11 @@ WAITING = [
 
 def reset() -> None:
     day = config.tomorrow()
-    with postgres.engine.begin() as conn:
-        # The LangGraph checkpoint tables are emptied too, so old calls cannot resume.
+    with postgres.get_engine().begin() as conn:
+        # Old simulated calls are removed from the LangGraph checkpoints too, so they cannot resume.
         for table in ("checkpoints", "checkpoint_blobs", "checkpoint_writes"):
-            if conn.execute(text("SELECT to_regclass(:t)"), {"t": table}).scalar():
-                conn.execute(text(f"DELETE FROM {table}"))
+            if conn.execute(text("SELECT to_regclass(:t)"), {"t": f"public.{table}"}).scalar():
+                conn.execute(text(f"DELETE FROM public.{table} WHERE thread_id NOT LIKE 'live-%'"))
         conn.execute(text(f"DROP TABLE IF EXISTS {TABLES} CASCADE"))
         conn.exec_driver_sql(SCHEMA.read_text(encoding="utf-8"))
         conn.execute(text("INSERT INTO technicians VALUES (:id, :name)"),

@@ -81,5 +81,13 @@ Simple explanations for the 20-minute review.
 21. **What does MongoDB store, and why?** Transcripts, JSON, decision logs and human cases. They are nested, and their shape changes between calls.
 22. **How do you test without using quota?** A fake model returns fixed answers. The databases in the tests are real.
 23. **How accurate is it?** 39 of 40 replies had every field right; see `EVALUATION.md`. The set is small and was drafted with Claude Code, so real calls would be harder.
-24. **What would you improve first?** Real telephony with speech recognition tested on noisy Hindi calls, then logins for the control room.
+24. **What would you improve first?** Real telephony with speech recognition tested on noisy Hindi calls, then email verification, password reset and one account for each team member.
 25. **What did AI tools do?** Claude Code wrote most of the code from my specification. The README says so.
+
+## Logins and real bookings
+
+- **How are passwords kept?** As scrypt hashes with a random salt. The session is a random token in an HttpOnly, SameSite cookie, and only its hash is in PostgreSQL. After 8 wrong passwords, an email is blocked for 15 minutes.
+- **How are the roles enforced?** On the server. Every team route needs a team session, and every customer query is limited to that customer's own id. Hiding buttons would not be enough.
+- **What if two customers want the last place?** The same unique index as before decides. A test sends 4 requests for 3 places, and exactly one is refused.
+- **Why two sets of data?** The simulation must be easy to reset, and a real booking must never be deleted. The same code runs on both; only the schema it reads is different.
+- **How does a simulated call keep pace with the voice?** The server waits after every reply until the screen says the line was heard. If the screen is closed, a time limit moves it on.

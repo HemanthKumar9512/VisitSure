@@ -36,13 +36,13 @@ export function HumanQueue({ cases, busy, onResolve }: { cases: Case[]; busy: bo
   )
 }
 
-export function CustomerList({ state, busy, onCall, onOpen }: { state: State; busy: boolean; onCall: (c: ToCall) => void; onOpen: (c: CallSummary) => void }) {
+export function CustomerList({ state, demo, busy, onCall, onOpen }: { state: State; demo: boolean; busy: boolean; onCall: (c: ToCall) => void; onOpen: (c: CallSummary) => void }) {
   const withPerson = new Set(state.cases.map((c) => c.visit_id))
   const toCall = state.to_call.filter((c) => !withPerson.has(c.visit_id)).sort((a, b) => Number(b.waiting_id !== null) - Number(a.waiting_id !== null))
   return (
     <section aria-label="Customers" className={PANEL}>
       <h2 className="text-xl font-semibold">Make a call</h2>
-      <p className="mt-0.5 text-soft">{toCall.length ? 'Pick a customer, then answer as them.' : 'Everyone has been called. Press Reset to start again.'}</p>
+      <p className="mt-0.5 text-soft">{toCall.length ? 'Pick a customer. The call is simulated, so you answer as them.' : demo ? 'Everyone has been called. Press Reset to start again.' : 'No approved visits for tomorrow are waiting for a call.'}</p>
       <ul className="-mx-2 mt-2 max-h-[26rem] overflow-y-auto">
         {toCall.map((c) => (
           <li key={c.visit_id}>

@@ -58,3 +58,55 @@ threshold  answerable kept  unanswerable blocked
   0.55        9/16            10/10
   0.60        8/16            10/10
 ```
+
+## The hosted version uses 0.72
+
+The local model needs more than the 512 MB of memory on the free host, so the container uses `gemini-embedding-2`.
+Its scores are higher overall, so it has its own threshold. On the same 26 questions, 0.72 keeps all 16 answerable
+ones and blocks all 10 unrelated ones. Reproduce it with `EMBEDDINGS=gemini`. Output of the run on 29 December 2026:
+
+```
+Answerable (is the right section in the top 3, and with what score?)
+  0.80  found   What time do technicians come?
+  0.77  found   Do you work on Sunday?
+  0.76  found   kitna time lagega repair mein?
+  0.78  found   क्या घर पर किसी का होना ज़रूरी है?
+  0.88  found   How will I know the technician is real?
+  0.78  found   क्या असली पार्ट्स लगाते हैं?
+  0.76  found   UPI se payment kar sakte hain?
+  0.81  found   Do I get a warranty after the repair?
+  0.75  found   Can I cancel for free?
+  0.79  found   Will you give me a bill?
+  0.78  found   How much will the repair cost?
+  0.78  found   रिपेयर में कितना खर्च आएगा?
+  0.79  found   repair ka kitna paisa lagega?
+  0.82  found   What are your visit charges?
+  0.84  found   AC service ka price kya hai?
+  0.84  found   chimney cleaning ka rate?
+Unanswerable (best score of any section)
+  0.69  Do you sell new refrigerators?
+  0.68  क्या आप मेरा मोबाइल ठीक करेंगे?
+  0.67  Can you fix my car?
+  0.65  Do you install solar panels?
+  0.62  Do you deliver groceries?
+  0.60  Can I get a loan?
+  0.58  mujhe naukri chahiye
+  0.58  What is the weather tomorrow?
+  0.56  What is the capital of France?
+  0.56  Who won the cricket match?
+threshold  answerable kept  unanswerable blocked
+  0.20       16/16             0/10
+  0.25       16/16             0/10
+  0.30       16/16             0/10
+  0.35       16/16             0/10
+  0.40       16/16             0/10
+  0.45       16/16             0/10
+  0.50       16/16             0/10
+  0.55       16/16             0/10
+  0.60       16/16             5/10
+  0.68       16/16             8/10
+  0.70       16/16            10/10
+  0.72       16/16            10/10   <- in use
+  0.74       16/16            10/10
+  0.76       13/16            10/10
+```

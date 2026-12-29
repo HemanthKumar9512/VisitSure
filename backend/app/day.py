@@ -49,19 +49,22 @@ def play_call(customer_id: int, visit_id: int, waiting_id: int | None = None,
             break
         pause()
         result = calls.send_turn(result["call_id"], kind, value)
+    pause()  # let the last reply finish before the next call starts
     return result
 
 
 def impact() -> dict[str, int]:
     """Counted from the current data, never typed in by hand."""
-    def count(sql: str) -> int:
-        return postgres.fetch_one(sql)["n"]
+    def count(sql: str, **params: Any) -> int:
+        return postgres.fetch_one(sql, **params)["n"]
     cases = mongo.database().human_cases
+    today = {"created_at": {"$gte": config.now().replace(hour=0, minute=0, second=0, microsecond=0)}}
     return {
-        "confirmed_visits": count("SELECT count(*) AS n FROM schedule WHERE status = 'confirmed'"),
+        "confirmed_visits": count("SELECT count(*) AS n FROM schedule WHERE status = 'confirmed' AND visit_date = :day",
+                                  day=config.tomorrow()),
         "refilled_slots": count("SELECT count(*) AS n FROM waiting_list WHERE status = 'booked'"),
-        "urgent_cases": cases.count_documents({"kind": "DANGER"}),
-        "other_human_cases": cases.count_documents({"kind": {"$ne": "DANGER"}}),
+        "urgent_cases": cases.count_documents({**today, "kind": "DANGER"}),
+        "other_human_cases": cases.count_documents({**today, "kind": {"$ne": "DANGER"}}),
         "double_bookings": len(double_bookings()),
     }
 

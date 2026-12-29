@@ -26,16 +26,22 @@ class SlotTaken(Exception):
         self.alternatives = alternatives
 
 
-def make_engine(url: str) -> Engine:
+def make_engine(url: str, schema: str) -> Engine:
     # SQLAlchemy needs the driver name; the plain URL is kept in .env for psycopg.
-    return create_engine(url.replace("postgresql://", "postgresql+psycopg://", 1), pool_pre_ping=True)
+    return create_engine(url.replace("postgresql://", "postgresql+psycopg://", 1), pool_pre_ping=True,
+                         connect_args={"options": f"-csearch_path={schema}"})
 
 
-engine = make_engine(config.DATABASE_URL)
+_engines = {"demo": make_engine(config.DATABASE_URL, "public"), "live": make_engine(config.DATABASE_URL, "live")}
+
+
+def get_engine() -> Engine:
+    """The same SQL runs in both workspaces; only the schema it reads is different."""
+    return _engines[config.workspace.get()]
 
 
 def fetch_all(sql: str, **params: Any) -> list[Row]:
-    with engine.connect() as conn:
+    with get_engine().connect() as conn:
         return [dict(row) for row in conn.execute(text(sql), params).mappings()]
 
 
@@ -45,7 +51,7 @@ def fetch_one(sql: str, **params: Any) -> Row | None:
 
 
 def execute(sql: str, **params: Any) -> None:
-    with engine.begin() as conn:
+    with get_engine().begin() as conn:
         conn.execute(text(sql), params)
 
 
@@ -100,7 +106,7 @@ def book_slot(visit_id: int, slot: str, technician_id: int | None = None,
     """
     day = _visit_date(visit_id)
     try:
-        with engine.begin() as conn:
+        with get_engine().begin() as conn:
             # Two requests for the same visit wait for each other here.
             conn.execute(text("SELECT id FROM visits WHERE id = :id FOR UPDATE"), {"id": visit_id})
             row = _keep_current(conn, visit_id, slot, technician_id, status)
@@ -121,7 +127,7 @@ def book_slot(visit_id: int, slot: str, technician_id: int | None = None,
 
 def release_slot(visit_id: int, visit_status: str) -> Row | None:
     """Free the visit's slot and return what was freed, so it can be refilled."""
-    with engine.begin() as conn:
+    with get_engine().begin() as conn:
         freed = _release(conn, visit_id)
         conn.execute(text("UPDATE visits SET status = :status WHERE id = :id"),
                      {"status": visit_status, "id": visit_id})
@@ -131,7 +137,7 @@ def release_slot(visit_id: int, visit_status: str) -> Row | None:
 def hold_for_waiting(waiting_id: int, slot: str, technician_id: int, day: date) -> int:
     """Create a visit for a waiting customer and hold the slot until they confirm."""
     try:
-        with engine.begin() as conn:
+        with get_engine().begin() as conn:
             visit_id = conn.execute(text(
                 """INSERT INTO visits (customer_id, visit_date, appliance, problem, status)
                    SELECT customer_id, :day, appliance, problem, 'offered'
@@ -148,7 +154,7 @@ def hold_for_waiting(waiting_id: int, slot: str, technician_id: int, day: date) 
 
 def unconfirm(visit_id: int) -> None:
     """Keep the slot but stop treating the visit as confirmed."""
-    with engine.begin() as conn:
+    with get_engine().begin() as conn:
         conn.execute(text(f"UPDATE schedule SET status = 'held', updated_at = now() WHERE visit_id = :id AND {ACTIVE}"),
                      {"id": visit_id})
         conn.execute(text("UPDATE visits SET status = 'booked' WHERE id = :id"), {"id": visit_id})

@@ -100,6 +100,8 @@ def _set_waiting(state: CallState, status: str) -> None:
 def _confirm(state: CallState, decision: Decision) -> Update:
     slot = _current_slot(state)
     _move_to(state, slot)
+    if not _questions(state):  # everything is known already, so the call can end here
+        return {"reply": say(state["language"], "complete", slot=slot), "status": "ended", "menu_done": True}
     reply = say(state["language"], "confirmed", *_questions(state), "ask_time_ok", slot=slot)
     return {"reply": reply, "menu_done": True, "needs_new_slot": False}
 

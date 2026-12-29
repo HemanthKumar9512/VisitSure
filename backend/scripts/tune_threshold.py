@@ -1,4 +1,4 @@
-"""Measure retrieval scores for answerable and unanswerable questions. Local only, no quota.
+"""Measure retrieval scores for answerable and unanswerable questions. Set EMBEDDINGS=gemini to measure the hosted model.
 
 Run from backend/:  python -m scripts.tune_threshold
 """
@@ -41,7 +41,7 @@ def main() -> None:
     for question, score in sorted(zip(UNANSWERABLE, wrong), key=lambda pair: -pair[1]):
         print(f"  {score:.2f}  {question}")
     print("threshold  answerable kept  unanswerable blocked")
-    for step in range(20, 65, 5):
+    for step in [*range(20, 65, 5), 68, 70, 72, 74, 76]:
         limit = step / 100
         kept = sum(score is not None and score >= limit for score in right)
         blocked = sum(score < limit for score in wrong)

@@ -13,6 +13,9 @@ export function statusOf(booking: Booking | undefined, state: State): SlotStatus
   return state.to_call.some((c) => c.visit_id === booking.visit_id && c.waiting_id) ? 'offered' : 'open'
 }
 
+/** "1 needs a person", but "2 need a person". */
+export const phrase = (n: number, status: SlotStatus) => `${n} ${status === 'person' && n > 1 ? 'need a person' : LOOK[status].label.toLowerCase()}`
+
 export const LOOK: Record<SlotStatus, { label: string; icon: IconName | null; card: string; bar: string }> = {
   danger: { label: 'Danger reported', icon: 'alert', card: 'bg-danger text-white border-danger', bar: 'bg-coral' },
   person: { label: 'Needs a person', icon: 'person', card: 'bg-warn-soft text-warn border-amber', bar: 'bg-amber' },

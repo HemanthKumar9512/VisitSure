@@ -12,7 +12,7 @@ client: MongoClient = MongoClient(config.MONGODB_URL, serverSelectionTimeoutMS=5
 
 
 def database() -> Database:
-    return client[config.MONGODB_DB]
+    return client[config.MONGODB_DB + ("_live" if config.workspace.get() == "live" else "")]
 
 
 def save(collection: str, document: dict[str, Any]) -> str:

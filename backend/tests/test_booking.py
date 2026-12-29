@@ -52,7 +52,7 @@ def test_the_index_blocks_an_open_transaction() -> None:
 
     def second() -> str:
         try:
-            with postgres.engine.begin() as conn:
+            with postgres.get_engine().begin() as conn:
                 conn.execute(release, {"visit": 2})
                 conn.execute(insert, {"visit": 2, "day": day})
             return "booked"
@@ -60,7 +60,7 @@ def test_the_index_blocks_an_open_transaction() -> None:
             return "rejected"
 
     with ThreadPoolExecutor(1) as pool:
-        with postgres.engine.begin() as first:
+        with postgres.get_engine().begin() as first:
             first.execute(release, {"visit": 1})
             first.execute(insert, {"visit": 1, "day": day})
             waiting = pool.submit(second)

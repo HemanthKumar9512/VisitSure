@@ -24,12 +24,20 @@ class CallNotActive(Exception):
 
 def start_call(customer_id: int, visit_id: int, waiting_id: int | None = None) -> dict[str, Any]:
     customer = postgres.fetch_one("SELECT name, language FROM customers WHERE id = :id", id=customer_id)
-    state = {"call_id": f"call-{uuid.uuid4().hex[:10]}", "customer_id": customer_id,
+    state = {"call_id": f"{'live' if config.workspace.get() == 'live' else 'call'}-{uuid.uuid4().hex[:10]}", "customer_id": customer_id,
              "customer_name": customer["name"], "visit_id": visit_id, "waiting_id": waiting_id,
-             "language": customer["language"]}
+             "language": customer["language"], "details": _known_details(visit_id)}
     mongo.start_transcript(state)
     on_event({"type": "call_started", "call_id": state["call_id"]})
     return _run(state["call_id"], state)
+
+
+def _known_details(visit_id: int) -> dict[str, str]:
+    """Real customers gave the problem and landmark when they booked, so the agent does not ask again."""
+    if config.workspace.get() != "live":
+        return {}
+    visit = postgres.fetch_one("SELECT problem, landmark FROM visits WHERE id = :id", id=visit_id)
+    return {name: value for name, value in visit.items() if value}
 
 
 def send_turn(call_id: str, kind: str, value: str = "", trace_name: str = "visitsure_call") -> dict[str, Any]:
